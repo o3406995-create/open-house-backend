@@ -1,9 +1,7 @@
-import { agentPropertyRepository } from "../repositories/agentProperty.repository.js"
+import { agentAccessService } from "./agentAccess.service.js"
 import { trackedPropertyListRepository } from "../repositories/trackedPropertyList.repository.js"
 import { propertyInterestRepository } from "../repositories/propertyInterest.repository.js"
-import { AppError } from "../lib/AppError.js"
 import { toTrackedItem, type UpcomingOpenHouseRow } from "../mappers/trackedPropertyMapper.js"
-import { AGENT_ERROR_NO_PROFILE } from "../constants/agentProperty.js"
 
 interface PageInput {
   page: number
@@ -14,11 +12,7 @@ export const trackedPropertyListService = {
   // The watchlist of an agent with the figures of each property. It is read from the database only: the
   // listings are the snapshots that were stored, so opening the page never costs a call to the data source.
   list: async (userId: number, { page, pageSize }: PageInput, now: Date = new Date()) => {
-    // What an agent tracks hangs on the profile, so an account with none has nothing to list
-    const agentId = await agentPropertyRepository.findAgentId(userId)
-    if (agentId === null) {
-      throw new AppError(AGENT_ERROR_NO_PROFILE, 409)
-    }
+    const agentId = await agentAccessService.requireAgentId(userId)
 
     const { records, total } = await trackedPropertyListRepository.listForAgent(agentId, page, pageSize)
     const propertyIds = records.map((record) => record.property_id)
