@@ -83,4 +83,27 @@ export const agentAnalyticsRepository = {
 
     return new Map(rows.map((row) => [row.openhouse_id, row._count._all]))
   },
+
+  // The moment of each save of the property in the period, and nothing else about it: the same bounds as the
+  // count of the saves, so that the two always agree. A user saves a property once, so a moment is a user.
+  saveMoments: async (propertyId: number, from: Date, to: Date): Promise<Date[]> => {
+    const rows = await prisma.savedProperty.findMany({
+      where: { property_id: propertyId, saved_at: { gte: from, lte: to } },
+      select: { saved_at: true },
+    })
+
+    return rows.map((row) => row.saved_at)
+  },
+
+  // When each user added an open house of the property to My Open Houses in the period (the same bounds as the
+  // count of the users). The id of the user is only there so that each user is counted once in a week or a
+  // month: it goes no further than the trend.
+  entryMoments: async (propertyId: number, from: Date, to: Date) => {
+    const rows = await prisma.userOpenHouse.findMany({
+      where: { openHouse: { property_id: propertyId }, created_at: { gte: from, lte: to } },
+      select: { user_id: true, created_at: true },
+    })
+
+    return rows.map((row) => ({ userId: row.user_id, at: row.created_at }))
+  },
 }

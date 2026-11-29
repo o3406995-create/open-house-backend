@@ -1,6 +1,7 @@
 import type { OpenHouseDTO } from "../types/property.js"
 import { snapshotToSummary, type PropertySnapshot } from "./savedSnapshotMapper.js"
-import { ANALYTICS_BASIS, type AnalyticsPeriod } from "../constants/agentAnalytics.js"
+import { ANALYTICS_BASIS, type AnalyticsPeriod, type TrendGranularity } from "../constants/agentAnalytics.js"
+import type { TrendBucket } from "../helper/analyticsTrend.js"
 
 // An open house as the repository reads it
 export interface AnalyticsOpenHouseRow {
@@ -29,6 +30,8 @@ export interface AnalyticsInput {
   history: AnalyticsOpenHouseRow[]
   // How many users added each open house to My Open Houses, by the id of the open house
   entryCounts: Map<number, number>
+  // The same period cut into weeks or months
+  trend: { granularity: TrendGranularity; buckets: TrendBucket[] }
 }
 
 // Null for an open house that has no id at the data source
@@ -64,6 +67,16 @@ export function toAnalytics(input: AnalyticsInput) {
     openHouseInterest: { inPeriod: input.interest.inPeriod, allTime: input.interest.allTime },
     upcoming: openHouses(input.upcoming),
     history: openHouses(input.history),
+    // Built field by field as well: nothing but these fields leaves, whatever a bucket carries
+    trend: {
+      granularity: input.trend.granularity,
+      buckets: input.trend.buckets.map((bucket) => ({
+        start: bucket.start,
+        partial: bucket.partial,
+        saves: bucket.saves,
+        openHouseInterest: bucket.openHouseInterest,
+      })),
+    },
   }
 }
 

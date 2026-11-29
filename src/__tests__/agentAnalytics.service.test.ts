@@ -13,6 +13,9 @@ const mockCountInterested = jest.fn<(propertyId: number, from: Date, to: Date) =
 const mockUpcoming = jest.fn<(propertyId: number, now: Date) => Promise<unknown[]>>()
 const mockFinished = jest.fn<(propertyId: number, from: Date, now: Date) => Promise<unknown[]>>()
 const mockEntryCounts = jest.fn<(ids: number[]) => Promise<Map<number, number>>>()
+const mockSaveMoments = jest.fn<(propertyId: number, from: Date, to: Date) => Promise<Date[]>>()
+const mockEntryMoments =
+  jest.fn<(propertyId: number, from: Date, to: Date) => Promise<{ userId: number; at: Date }[]>>()
 const mockSaveCounts = jest.fn<(ids: number[]) => Promise<Map<number, number>>>()
 const mockInterestCounts = jest.fn<(ids: number[]) => Promise<Map<number, number>>>()
 const mockGetById = jest.fn<(externalId: string) => Promise<unknown>>()
@@ -33,6 +36,8 @@ beforeAll(async () => {
       upcomingOpenHouses: (propertyId: number, now: Date) => mockUpcoming(propertyId, now),
       finishedOpenHouses: (propertyId: number, from: Date, now: Date) => mockFinished(propertyId, from, now),
       entryCounts: (ids: number[]) => mockEntryCounts(ids),
+      saveMoments: (propertyId: number, from: Date, to: Date) => mockSaveMoments(propertyId, from, to),
+      entryMoments: (propertyId: number, from: Date, to: Date) => mockEntryMoments(propertyId, from, to),
     },
   }))
   jest.doMock("../repositories/propertyInterest.repository.js", () => ({
@@ -95,6 +100,7 @@ beforeEach(() => {
   for (const mock of [
     mockRequireAgentId, mockFindTracked, mockCountSaves, mockCountInterested, mockUpcoming,
     mockFinished, mockEntryCounts, mockSaveCounts, mockInterestCounts, mockGetById, mockFindById,
+    mockSaveMoments, mockEntryMoments,
   ]) {
     mock.mockReset()
   }
@@ -108,6 +114,8 @@ beforeEach(() => {
   mockEntryCounts.mockResolvedValue(new Map([[1, 4], [2, 5]]))
   mockSaveCounts.mockResolvedValue(new Map([[PROPERTY_ID, 10]]))
   mockInterestCounts.mockResolvedValue(new Map([[PROPERTY_ID, 7]]))
+  mockSaveMoments.mockResolvedValue([])
+  mockEntryMoments.mockResolvedValue([])
 })
 
 const get = (period: AnalyticsPeriod = "6m") => agentAnalyticsService.get(USER_ID, TRACKED_ID, period, NOW)
@@ -227,6 +235,73 @@ describe("agentAnalyticsService.get: what it asks for", () => {
 
   it("passes an error of a figure on", async () => {
     mockCountInterested.mockRejectedValue(new Error("database is down"))
+
+    await expect(get()).rejects.toThrow("database is down")
+  })
+})
+
+describe("agentAnalyticsService.get: the trend", () => {
+  it("asks for the moments of the saves and of the entries of this property in the period", async () => {
+    await get("6m")
+
+    expect(mockSaveMoments).toHaveBeenCalledWith(PROPERTY_ID, SIX_MONTHS_AGO, NOW)
+    expect(mockEntryMoments).toHaveBeenCalledWith(PROPERTY_ID, SIX_MONTHS_AGO, NOW)
+  })
+
+  it.each([
+    ["3m", "week", 14],
+    ["6m", "week", 27],
+    ["1y", "month", 13],
+  ] as const)("for %s the trend is by %s, in %i buckets", async (period, granularity, count) => {
+    const result = await get(period)
+
+    expect(result.trend.granularity).toBe(granularity)
+    expect(result.trend.buckets).toHaveLength(count)
+  })
+
+  it("counts the saves in the buckets, and the buckets add up to the number of the period", async () => {
+    mockCountSaves.mockResolvedValue(3)
+    mockSaveMoments.mockResolvedValue([
+      new Date("2026-06-01T00:00:00.000Z"),
+      new Date("2026-09-15T00:00:00.000Z"),
+      new Date("2026-11-27T00:00:00.000Z"),
+    ])
+
+    const result = await get("6m")
+
+    expect(result.trend.buckets.reduce((sum, bucket) => sum + bucket.saves, 0)).toBe(result.saves.inPeriod)
+  })
+
+  it("counts each user once in a bucket, however many open houses the user added in it", async () => {
+    mockEntryMoments.mockResolvedValue([
+      { userId: 1, at: new Date("2026-11-24T00:00:00.000Z") },
+      { userId: 1, at: new Date("2026-11-25T00:00:00.000Z") },
+      { userId: 2, at: new Date("2026-11-26T00:00:00.000Z") },
+    ])
+
+    const result = await get("6m")
+
+    expect(result.trend.buckets[result.trend.buckets.length - 1]?.openHouseInterest).toBe(2)
+  })
+
+  it("answers no id of a user", async () => {
+    mockEntryMoments.mockResolvedValue([{ userId: 987654, at: new Date("2026-11-24T00:00:00.000Z") }])
+
+    const result = await get("6m")
+
+    expect(JSON.stringify(result)).not.toContain("987654")
+  })
+
+  it("reads no moment when there is no such row", async () => {
+    mockFindTracked.mockResolvedValue(null)
+
+    await expect(get()).rejects.toMatchObject({ statusCode: 404 })
+    expect(mockSaveMoments).not.toHaveBeenCalled()
+    expect(mockEntryMoments).not.toHaveBeenCalled()
+  })
+
+  it("passes an error of the moments on", async () => {
+    mockEntryMoments.mockRejectedValue(new Error("database is down"))
 
     await expect(get()).rejects.toThrow("database is down")
   })

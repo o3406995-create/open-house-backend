@@ -323,7 +323,9 @@ components:
           type: string
           description: What the figures are. It is to be shown with them.
         property:
-          $ref: "#/components/schemas/PropertySummary"
+          description: The stored snapshot of the property. Its openHouses are empty here, see upcoming and history.
+          allOf:
+            - $ref: "#/components/schemas/PropertySummary"
         saves:
           $ref: "#/components/schemas/AgentAnalyticsFigure"
         openHouseInterest:
@@ -336,6 +338,40 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AgentAnalyticsOpenHouse"
+        trend:
+          $ref: "#/components/schemas/AgentAnalyticsTrend"
+
+    AgentAnalyticsTrendBucket:
+      type: object
+      properties:
+        start:
+          type: string
+          format: date-time
+          description: Where the week (it begins on Monday) or the month begins, in UTC
+        partial:
+          type: boolean
+          description: True for the first bucket when the period begins inside it, and for the last one, which is still going on
+        saves:
+          type: integer
+          description: How many users saved the property in this bucket. These add up to the saves of the period.
+        openHouseInterest:
+          type: integer
+          description: How many different users added an open house of the property in this bucket. A user who added in two buckets counts in both, so these do not add up to the number of users of the period.
+
+    AgentAnalyticsTrend:
+      type: object
+      properties:
+        granularity:
+          type: string
+          enum:
+            - week
+            - month
+          description: Weeks for 3m and 6m, months for 1y
+        buckets:
+          type: array
+          description: Oldest first, none left out (a bucket in which nothing happened is there with 0)
+          items:
+            $ref: "#/components/schemas/AgentAnalyticsTrendBucket"
 
     SavedPropertyListItem:
       allOf:
@@ -1586,7 +1622,8 @@ paths:
         its open houses to My Open Houses, in the period and all time, with the open houses still to come
         and the ones that finished in the period (each with the number of users who added it). Only
         numbers are returned: never a user, a note or any personal information. It is Open House platform
-        activity, not total market demand, and it counts the records that still exist. A row that does not
+        activity, not total market demand, and it counts the records that still exist. The trend cuts the
+        period into weeks (3m and 6m) or months (1y), for a chart. A row that does not
         exist and a row of another agent answer the same 404. An account that has no agent profile yet
         answers 409.
       tags:

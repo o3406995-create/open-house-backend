@@ -49,6 +49,10 @@ const input = (overrides: Partial<AnalyticsInput> = {}): AnalyticsInput => ({
     [1, 4],
     [2, 5],
   ]),
+  trend: {
+    granularity: "week",
+    buckets: [{ start: new Date("2026-11-23T00:00:00.000Z"), partial: true, saves: 2, openHouseInterest: 1 }],
+  },
   ...overrides,
 })
 
@@ -88,6 +92,7 @@ describe("toAnalytics: the answer", () => {
       "saves",
       "to",
       "trackedId",
+      "trend",
       "upcoming",
     ])
   })
