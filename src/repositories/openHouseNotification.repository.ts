@@ -9,6 +9,8 @@ export interface RecordOpenHousesInput {
   propertyId: number
   // The open houses that were not stored yet
   records: OpenHouseRecordInput[]
+  // The open houses that are stored, and that the data source now lists with another time or state
+  updates: OpenHouseRecordInput[]
   // The external ids among them that the people who saved the property are told about
   notifyExternalIds: string[]
   message: string
@@ -33,21 +35,44 @@ export const openHouseNotificationRepository = {
         property_id: true,
         address: true,
         open_houses_seen_at: true,
-        openHouses: { select: { external_id: true } },
+        // What is stored of each open house, to tell whether the data source changed it
+        openHouses: {
+          select: { external_id: true, start_datetime: true, end_datetime: true, status: true },
+        },
       },
     })
   },
 
-  // One transaction: store the new open houses, write a notification for every user who saved the
+  // One transaction: store the new open houses, bring the changed ones in step, write a notification
+  // for every user who saved the
   // property and every open house to tell about, and note the time. A duplicate is skipped, so
   // two requests at the same moment cannot tell the same person twice. Nothing here touches the
   // open houses a user has added to My Open Houses.
-  recordAndNotify: ({ propertyId, records, notifyExternalIds, message, now }: RecordOpenHousesInput) => {
+  recordAndNotify: ({
+    propertyId,
+    records,
+    updates,
+    notifyExternalIds,
+    message,
+    now,
+  }: RecordOpenHousesInput) => {
     return prisma.$transaction(async (tx) => {
       if (records.length > 0) {
         await tx.openHouse.createMany({
           data: records.map((record) => ({ ...record, property_id: propertyId })),
           skipDuplicates: true,
+        })
+      }
+
+      // The same open house, listed with another time or state: only those three things change
+      for (const update of updates) {
+        await tx.openHouse.updateMany({
+          where: { property_id: propertyId, external_id: update.external_id },
+          data: {
+            start_datetime: update.start_datetime,
+            end_datetime: update.end_datetime,
+            status: update.status,
+          },
         })
       }
 

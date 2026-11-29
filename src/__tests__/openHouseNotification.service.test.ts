@@ -45,18 +45,34 @@ function openHouse(
   }
 }
 
-function known(seenAt: Date | null, ids: (string | null)[]) {
+// An open house as it is stored: the same as what openHouse() lists, unless it is told otherwise
+function stored(
+  external_id: string | null,
+  overrides: Partial<{ start_datetime: Date; end_datetime: Date; status: string }> = {},
+) {
+  return {
+    external_id,
+    start_datetime: new Date(NOW.getTime() + 24 * HOUR),
+    end_datetime: new Date(NOW.getTime() + 25 * HOUR),
+    status: "SCHEDULED",
+    ...overrides,
+  }
+}
+
+// The ids are stored as openHouse() lists them; rows are stored open houses that are told otherwise
+function known(seenAt: Date | null, ids: (string | null)[], rows: ReturnType<typeof stored>[] = []) {
   return {
     property_id: 3,
     address: ADDRESS,
     open_houses_seen_at: seenAt,
-    openHouses: ids.map((external_id) => ({ external_id })),
+    openHouses: [...ids.map((id) => stored(id)), ...rows],
   }
 }
 
 interface SentInput {
   propertyId: number
   records: { external_id: string }[]
+  updates: { external_id: string; start_datetime: Date; end_datetime: Date; status: string }[]
   notifyExternalIds: string[]
   message: string
   now: Date
@@ -70,7 +86,7 @@ describe("openHouseNotificationService.recordOpenHouses", () => {
 
     const result = await openHouseNotificationService.recordOpenHouses(LISTING, [openHouse("a")], NOW)
 
-    expect(result).toEqual({ baseline: false, recorded: 0, notified: 0 })
+    expect(result).toEqual({ baseline: false, recorded: 0, updated: 0, notified: 0 })
     expect(mockRecordAndNotify).not.toHaveBeenCalled()
   })
 
@@ -82,7 +98,7 @@ describe("openHouseNotificationService.recordOpenHouses", () => {
       NOW,
     )
 
-    expect(result).toEqual({ baseline: true, recorded: 2, notified: 0 })
+    expect(result).toEqual({ baseline: true, recorded: 2, updated: 0, notified: 0 })
     expect(sent().records.map((record) => record.external_id)).toEqual(["a", "b"])
     expect(sent().notifyExternalIds).toEqual([])
   })
@@ -93,7 +109,7 @@ describe("openHouseNotificationService.recordOpenHouses", () => {
 
     const result = await openHouseNotificationService.recordOpenHouses(LISTING, [], NOW)
 
-    expect(result).toEqual({ baseline: true, recorded: 0, notified: 0 })
+    expect(result).toEqual({ baseline: true, recorded: 0, updated: 0, notified: 0 })
     expect(mockRecordAndNotify).toHaveBeenCalledTimes(1)
     expect(sent().records).toEqual([])
   })
@@ -105,7 +121,7 @@ describe("openHouseNotificationService.recordOpenHouses", () => {
       NOW,
     )
 
-    expect(result).toEqual({ baseline: false, recorded: 0, notified: 0 })
+    expect(result).toEqual({ baseline: false, recorded: 0, updated: 0, notified: 0 })
     expect(mockRecordAndNotify).not.toHaveBeenCalled()
   })
 
@@ -125,7 +141,7 @@ describe("openHouseNotificationService.recordOpenHouses", () => {
       NOW,
     )
 
-    expect(result).toEqual({ baseline: false, recorded: 1, notified: 3 })
+    expect(result).toEqual({ baseline: false, recorded: 1, updated: 0, notified: 3 })
     expect(sent()).toMatchObject({
       propertyId: 3,
       notifyExternalIds: ["c"],

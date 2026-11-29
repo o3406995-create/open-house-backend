@@ -12,6 +12,7 @@ const mockFindUnique = jest.fn<(args: unknown) => Promise<unknown>>()
 const mockPropertyUpdate = jest.fn<(args: unknown) => Promise<unknown>>()
 const mockOpenHouseCreateMany = jest.fn<(args: unknown) => Promise<{ count: number }>>()
 const mockOpenHouseFindMany = jest.fn<(args: unknown) => Promise<unknown[]>>()
+const mockOpenHouseUpdateMany = jest.fn<(args: unknown) => Promise<{ count: number }>>()
 const mockSavedFindMany = jest.fn<(args: unknown) => Promise<unknown[]>>()
 const mockNotificationCreateMany =
   jest.fn<(args: { data: unknown[]; skipDuplicates: boolean }) => Promise<{ count: number }>>()
@@ -26,6 +27,7 @@ beforeAll(async () => {
     openHouse: {
       createMany: (args: unknown) => mockOpenHouseCreateMany(args),
       findMany: (args: unknown) => mockOpenHouseFindMany(args),
+      updateMany: (args: unknown) => mockOpenHouseUpdateMany(args),
     },
     savedProperty: { findMany: (args: unknown) => mockSavedFindMany(args) },
     notification: {
@@ -54,6 +56,7 @@ beforeEach(() => {
   mockPropertyUpdate.mockResolvedValue({})
   mockOpenHouseCreateMany.mockResolvedValue({ count: 1 })
   mockOpenHouseFindMany.mockResolvedValue([])
+  mockOpenHouseUpdateMany.mockResolvedValue({ count: 1 })
   mockSavedFindMany.mockResolvedValue([])
   mockNotificationCreateMany.mockResolvedValue({ count: 0 })
 })
@@ -71,6 +74,7 @@ const record = (externalId: string) => ({
 const input = (overrides: Record<string, unknown> = {}) => ({
   propertyId: 3,
   records: [record("c")],
+  updates: [] as ReturnType<typeof record>[],
   notifyExternalIds: [] as string[],
   message: MESSAGE,
   now: NOW,
@@ -89,7 +93,9 @@ describe("openHouseNotificationRepository.findSeen", () => {
         property_id: true,
         address: true,
         open_houses_seen_at: true,
-        openHouses: { select: { external_id: true } },
+        openHouses: {
+          select: { external_id: true, start_datetime: true, end_datetime: true, status: true },
+        },
       },
     })
   })
