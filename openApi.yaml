@@ -269,6 +269,74 @@ components:
         property:
           $ref: "#/components/schemas/PropertySummary"
 
+    AgentAnalyticsFigure:
+      type: object
+      properties:
+        inPeriod:
+          type: integer
+          description: In the period that was asked for
+        allTime:
+          type: integer
+          description: Since the beginning (the figure that the watchlist shows)
+
+    AgentAnalyticsOpenHouse:
+      type: object
+      properties:
+        externalId:
+          type: string
+        startDatetime:
+          type: string
+          format: date-time
+        endDatetime:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+            - SCHEDULED
+            - CANCELLED
+            - COMPLETED
+        interestCount:
+          type: integer
+          description: How many users added this open house to My Open Houses
+
+    AgentAnalytics:
+      type: object
+      properties:
+        trackedId:
+          type: integer
+        period:
+          type: string
+          enum:
+            - "3m"
+            - "6m"
+            - "1y"
+        from:
+          type: string
+          format: date-time
+          description: The start of the period
+        to:
+          type: string
+          format: date-time
+          description: The end of the period (now)
+        basis:
+          type: string
+          description: What the figures are. It is to be shown with them.
+        property:
+          $ref: "#/components/schemas/PropertySummary"
+        saves:
+          $ref: "#/components/schemas/AgentAnalyticsFigure"
+        openHouseInterest:
+          $ref: "#/components/schemas/AgentAnalyticsFigure"
+        upcoming:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentAnalyticsOpenHouse"
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentAnalyticsOpenHouse"
+
     SavedPropertyListItem:
       allOf:
         - $ref: "#/components/schemas/SavedProperty"
@@ -1505,6 +1573,59 @@ paths:
           description: Not authenticated
         "403":
           description: Only AGENT accounts have a watchlist
+        "404":
+          description: Tracked property not found
+        "409":
+          description: The account has no agent profile yet
+
+  /api/agent/my-properties/{trackedId}/analytics:
+    get:
+      summary: The figures of a tracked property
+      description: >
+        AGENT accounts only. How many users saved the property and how many different users added one of
+        its open houses to My Open Houses, in the period and all time, with the open houses still to come
+        and the ones that finished in the period (each with the number of users who added it). Only
+        numbers are returned: never a user, a note or any personal information. It is Open House platform
+        activity, not total market demand, and it counts the records that still exist. A row that does not
+        exist and a row of another agent answer the same 404. An account that has no agent profile yet
+        answers 409.
+      tags:
+        - Agent
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: trackedId
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - in: query
+          name: period
+          schema:
+            type: string
+            enum:
+              - "3m"
+              - "6m"
+              - "1y"
+            default: "6m"
+      responses:
+        "200":
+          description: The figures
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentAnalytics"
+        "400":
+          description: Invalid trackedId or period
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+        "401":
+          description: Not authenticated
+        "403":
+          description: Only AGENT accounts can see them
         "404":
           description: Tracked property not found
         "409":

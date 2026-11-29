@@ -12,6 +12,7 @@ import adminRoutes from "./routes/admin.routes.js"
 import agentPropertyRoutes from "./routes/agentProperty.routes.js"
 import agentPropertyListRoutes from "./routes/agentPropertyList.routes.js"
 import agentPropertyRemoveRoutes from "./routes/agentPropertyRemove.routes.js"
+import agentPropertyAnalyticsRoutes from "./routes/agentPropertyAnalytics.routes.js"
 import { DEFAULT_CORS_ORIGIN, DEFAULT_PORT } from "./constants/server.js"
 import savedPropertyRoutes from "./routes/savedProperty.routes.js"
 import myOpenHouseRoutes from "./routes/myOpenHouse.routes.js"
@@ -64,6 +65,7 @@ app.use("/api/admin", adminRoutes)
 app.use("/api/agent", agentPropertyRoutes)
 app.use("/api/agent", agentPropertyListRoutes)
 app.use("/api/agent", agentPropertyRemoveRoutes)
+app.use("/api/agent", agentPropertyAnalyticsRoutes)
 
 app.use(errorHandler)
 
