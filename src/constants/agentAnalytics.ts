@@ -15,3 +15,12 @@ export const ANALYTICS_BASIS =
 // The open houses of one property that are still to come, and the ones that are over, are capped
 export const ANALYTICS_UPCOMING_LIMIT = 50
 export const ANALYTICS_HISTORY_LIMIT = 100
+
+export type TrendGranularity = "week" | "month"
+
+// Three and six months are drawn by week, a year by month: between 13 and 27 points
+export const ANALYTICS_GRANULARITY: Record<AnalyticsPeriod, TrendGranularity> = {
+  "3m": "week",
+  "6m": "week",
+  "1y": "month",
+}

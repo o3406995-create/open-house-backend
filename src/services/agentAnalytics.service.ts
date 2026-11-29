@@ -3,9 +3,10 @@ import { agentAnalyticsRepository } from "../repositories/agentAnalytics.reposit
 import { propertyInterestRepository } from "../repositories/propertyInterest.repository.js"
 import { AppError } from "../lib/AppError.js"
 import { periodStart } from "../helper/analyticsPeriod.js"
+import { buildTrend } from "../helper/analyticsTrend.js"
 import { toAnalytics } from "../mappers/agentAnalyticsMapper.js"
 import { AGENT_ERROR_TRACKED_NOT_FOUND } from "../constants/agentProperty.js"
-import type { AnalyticsPeriod } from "../constants/agentAnalytics.js"
+import { ANALYTICS_GRANULARITY, type AnalyticsPeriod } from "../constants/agentAnalytics.js"
 
 export const agentAnalyticsService = {
   // The figures of one tracked property of the agent. The data source is not asked: everything is read from
@@ -25,7 +26,16 @@ export const agentAnalyticsService = {
     const from = periodStart(period, now)
 
     // The all time figures are the ones of the watchlist (the same queries), so the two never disagree
-    const [savesInPeriod, interestInPeriod, savesAllTime, interestAllTime, upcoming, history] =
+    const [
+      savesInPeriod,
+      interestInPeriod,
+      savesAllTime,
+      interestAllTime,
+      upcoming,
+      history,
+      saveMoments,
+      entryMoments,
+    ] =
       await Promise.all([
         agentAnalyticsRepository.countSaves(propertyId, from, now),
         agentAnalyticsRepository.countInterestedUsers(propertyId, from, now),
@@ -33,12 +43,23 @@ export const agentAnalyticsService = {
         propertyInterestRepository.interestCounts([propertyId]),
         agentAnalyticsRepository.upcomingOpenHouses(propertyId, now),
         agentAnalyticsRepository.finishedOpenHouses(propertyId, from, now),
+        agentAnalyticsRepository.saveMoments(propertyId, from, now),
+        agentAnalyticsRepository.entryMoments(propertyId, from, now),
       ])
 
     // One query for the open houses of both lists
     const entryCounts = await agentAnalyticsRepository.entryCounts(
       [...upcoming, ...history].map((row) => row.openhouse_id),
     )
+
+    // The same period cut into weeks or months, for the chart
+    const trend = buildTrend({
+      from,
+      to: now,
+      granularity: ANALYTICS_GRANULARITY[period],
+      saves: saveMoments,
+      entries: entryMoments,
+    })
 
     const analytics = toAnalytics({
       trackedId,
@@ -51,6 +72,7 @@ export const agentAnalyticsService = {
       upcoming,
       history,
       entryCounts,
+      trend,
     })
 
     // A property that cannot be matched to an external listing cannot be shown
