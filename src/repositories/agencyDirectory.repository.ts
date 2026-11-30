@@ -1,10 +1,5 @@
 import { prisma } from "../lib/prisma.js"
-import { AGENCY_LISTED_ROLE, AGENCY_LISTED_STATUS } from "../constants/agency.js"
-
-// An agent that can be listed: an agent account that is active and not deleted
-const LISTED_AGENT = {
-  user: { role: AGENCY_LISTED_ROLE, status: AGENCY_LISTED_STATUS, is_deleted: false },
-} as const
+import { LISTED_AGENT } from "./listedAgent.js"
 
 // The columns of an agency that may leave, and the number of its listed agents. Nothing of an agent is read.
 const AGENCY_DIRECTORY_SELECT = {
