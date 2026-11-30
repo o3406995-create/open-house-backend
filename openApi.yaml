@@ -427,6 +427,61 @@ components:
         pageSize:
           type: integer
 
+    AgentDirectoryItem:
+      type: object
+      properties:
+        agentId:
+          type: integer
+        name:
+          type: string
+        bio:
+          type: string
+          nullable: true
+          description: The short biography of the agent, null when there is none
+        profileImage:
+          type: string
+          nullable: true
+          description: The address of the picture of the agent, null when there is none
+        website:
+          type: string
+          nullable: true
+          description: The website of the agent, null when there is none
+        agency:
+          type: object
+          description: Where the agent works
+          properties:
+            agencyId:
+              type: integer
+            name:
+              type: string
+            suburb:
+              type: string
+              nullable: true
+              description: The suburb of the agency, null when it has none
+            state:
+              type: string
+              nullable: true
+              description: The state of the agency, null when it has none
+            postcode:
+              type: string
+              nullable: true
+              description: The postcode of the agency, null when it has none
+
+    AgentDirectoryList:
+      type: object
+      properties:
+        agents:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentDirectoryItem"
+        total:
+          type: integer
+          description: How many agents are in the area, over all pages
+        page:
+          type: integer
+        pageSize:
+          type: integer
+
     SavedPropertyListItem:
       allOf:
         - $ref: "#/components/schemas/SavedProperty"
@@ -1765,6 +1820,61 @@ paths:
                 $ref: "#/components/schemas/AgencyDirectoryList"
         "400":
           description: A missing or invalid area, page or pageSize
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+
+  /api/agents:
+    get:
+      summary: The agents who work in an area, for the Find Agents page
+      description: >
+        Public: no login is needed. The agents whose account can be used (an active agent account that is not
+        deleted) and who work in the area, by name. An agent works where the agency works: the area is a suburb or
+        a postcode of the agency, with the same rules as for the list of agencies (four digits are a postcode; any
+        other text of at least two letters is the beginning of the name of a suburb). With agencyId only the
+        agents of that agency are returned. Only the public professional profile is returned: the name, the bio,
+        the picture, the website and the agency. No e-mail, phone, license number or anything else of the account.
+      tags:
+        - Agents
+      security: []
+      parameters:
+        - in: query
+          name: area
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+          description: A suburb (or the beginning of its name) or a postcode of four digits
+        - in: query
+          name: agencyId
+          schema:
+            type: integer
+            minimum: 1
+          description: Only the agents of this agency
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - in: query
+          name: pageSize
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        "200":
+          description: The agents of the area; an area with none gives an empty list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentDirectoryList"
+        "400":
+          description: A missing or invalid area, agencyId, page or pageSize
           content:
             application/json:
               schema:
