@@ -482,6 +482,74 @@ components:
         pageSize:
           type: integer
 
+    AgentPublicProfile:
+      type: object
+      properties:
+        agentId:
+          type: integer
+        name:
+          type: string
+        bio:
+          type: string
+          nullable: true
+          description: The short biography of the agent, null when there is none
+        profileImage:
+          type: string
+          nullable: true
+          description: The address of the picture of the agent, null when there is none
+        website:
+          type: string
+          nullable: true
+          description: The website of the agent, null when there is none
+        licenseNumber:
+          type: string
+        phone:
+          type: string
+          nullable: true
+          description: The phone of the agent, null when there is none
+        agency:
+          type: object
+          description: Where the agent works, with how to reach the agency
+          properties:
+            agencyId:
+              type: integer
+            name:
+              type: string
+            address:
+              type: string
+              nullable: true
+              description: The address of the agency, null when it has none
+            suburb:
+              type: string
+              nullable: true
+              description: The suburb of the agency, null when it has none
+            state:
+              type: string
+              nullable: true
+              description: The state of the agency, null when it has none
+            postcode:
+              type: string
+              nullable: true
+              description: The postcode of the agency, null when it has none
+            phone:
+              type: string
+              nullable: true
+              description: The phone of the agency, null when it has none
+            email:
+              type: string
+              nullable: true
+              description: The e-mail of the agency, null when it has none
+            website:
+              type: string
+              nullable: true
+              description: The website of the agency, null when it has none
+
+    AgentPublicProfileResponse:
+      type: object
+      properties:
+        agent:
+          $ref: "#/components/schemas/AgentPublicProfile"
+
     SavedPropertyListItem:
       allOf:
         - $ref: "#/components/schemas/SavedProperty"
@@ -1879,3 +1947,39 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ValidationError"
+
+  /api/agents/{id}:
+    get:
+      summary: The public profile of one agent
+      description: >
+        Public: no login is needed. The profile of an agent whose account can be used (an active agent account that
+        is not deleted): the name, the bio, the picture, the website, the license number, the phone of the agent and
+        the details of the agency (address, phone, e-mail, website). Never the e-mail of the account: it is the
+        login. An id that does not exist, an account that is disabled or deleted and an account that is not an
+        agent all answer the same 404.
+      tags:
+        - Agents
+      security: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          description: The id of the agent (agentId in the list of agents)
+      responses:
+        "200":
+          description: The profile of the agent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentPublicProfileResponse"
+        "400":
+          description: The id is not a positive integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+        "404":
+          description: Agent not found
