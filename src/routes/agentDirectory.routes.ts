@@ -9,8 +9,7 @@ const router = Router()
  *   get:
  *     summary: The agents who work in an area, for the Find Agents page
  *     description: >
- *       Public: no login is needed. The agents whose account can be used (an active agent account that is not
- *       deleted) and who work in the area, by name. An agent works where the agency works: the area is a suburb
+ *       Public: no login is needed. The agents whose account can be used (a published profile of an active agent account that is not deleted) and who work in the area, by name. An agent works where the agency works: the area is a suburb
  *       or a postcode of the agency, with the same rules as for the list of agencies (four digits are a postcode;
  *       any other text of at least two letters is the beginning of the name of a suburb). With agencyId only the
  *       agents of that agency are returned. Only the public professional profile is returned: the name, the

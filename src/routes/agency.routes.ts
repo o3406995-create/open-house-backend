@@ -10,7 +10,7 @@ const router = Router()
  *     summary: The agencies in an area, for the Find Agents page
  *     description: >
  *       Public: no login is needed. The agencies that have at least one agent whose account can be used
- *       (an active agent account that is not deleted), in the area, by name. The area is a suburb or a
+ *       (a published profile of an active agent account that is not deleted), in the area, by name. The area is a suburb or a
  *       postcode: four digits are a postcode, which must be the same; any other text of at least two
  *       letters is the beginning of the name of a suburb (capitals and extra spaces do not matter). Only
  *       the details of the agency are returned and the number of its agents: nothing about an agent.

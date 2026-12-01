@@ -7,6 +7,8 @@ const ROW: AgentProfileRow = {
   profile_image: "https://example.com/a.jpg",
   website: "https://agent.example.com",
   license_number: "LIC-12345",
+  contact_email: "contact@agent.example.com",
+  serviceAreas: [{ area: "4101" }, { area: "West End" }],
   user: { name: "Alex Agent", phone: "0400 000 000" },
   agency: {
     agency_id: 3,
@@ -31,6 +33,8 @@ describe("toAgentProfile", () => {
       website: "https://agent.example.com",
       licenseNumber: "LIC-12345",
       phone: "0400 000 000",
+      contactEmail: "contact@agent.example.com",
+      serviceAreas: ["4101", "West End"],
       agency: {
         agencyId: 3,
         name: "Riverside Realty",
@@ -51,11 +55,14 @@ describe("toAgentProfile", () => {
       bio: null,
       profile_image: null,
       website: null,
+      contact_email: null,
+      serviceAreas: [],
       user: { name: "Alex Agent", phone: null },
       agency: { ...ROW.agency, address: null, suburb: null, state: null, postcode: null, phone: null, email: null, website: null },
     })
 
-    expect([item.bio, item.profileImage, item.website, item.phone]).toEqual([null, null, null, null])
+    expect([item.bio, item.profileImage, item.website, item.phone, item.contactEmail]).toEqual([null, null, null, null, null])
+    expect(item.serviceAreas).toEqual([])
     expect([
       item.agency.address,
       item.agency.suburb,
@@ -72,10 +79,12 @@ describe("toAgentProfile", () => {
       "agency",
       "agentId",
       "bio",
+      "contactEmail",
       "licenseNumber",
       "name",
       "phone",
       "profileImage",
+      "serviceAreas",
       "website",
     ])
   })
@@ -125,5 +134,21 @@ describe("toAgentProfile", () => {
     expect(text).not.toContain('"role"')
     expect(text).not.toContain('"status"')
     expect(text).not.toContain("user_id")
+  })
+
+  it("answers the contact e-mail of the profile, and never the login of the account", () => {
+    const item = toAgentProfile({
+      ...ROW,
+      user: { name: "Alex Agent", phone: "0400 000 000", email: "login@example.com" },
+    } as unknown as AgentProfileRow)
+
+    expect(item.contactEmail).toBe("contact@agent.example.com")
+    expect(JSON.stringify(item)).not.toContain("login@example.com")
+  })
+
+  it("answers the service areas as a list of texts, in the order that they came", () => {
+    const item = toAgentProfile({ ...ROW, serviceAreas: [{ area: "Toowong" }, { area: "4101" }, { area: "West End" }] })
+
+    expect(item.serviceAreas).toEqual(["Toowong", "4101", "West End"])
   })
 })
