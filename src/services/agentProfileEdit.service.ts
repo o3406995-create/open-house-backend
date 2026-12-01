@@ -1,6 +1,6 @@
 import { agentProfileEditRepository, type AgencyChange } from "../repositories/agentProfileEdit.repository.js"
 import { AppError } from "../lib/AppError.js"
-import { isUniqueConstraintError } from "../helper/prismaErrors.js"
+import { isTransactionConflictError, isUniqueConstraintError } from "../helper/prismaErrors.js"
 import { toOwnAgentProfile } from "../mappers/ownAgentProfileMapper.js"
 import { AGENT_ERROR_NO_PROFILE } from "../constants/agentProperty.js"
 import { ADMIN_ERROR_AGENCY_NOT_FOUND } from "../constants/admin.js"
@@ -43,8 +43,10 @@ export const agentProfileEditService = {
         agency: toAgencyChange(input),
       })
     } catch (err) {
-      // The same agent changed the profile twice at the same moment: both removed and wrote the same areas
-      if (isUniqueConstraintError(err)) {
+      // The same agent changed the profile twice at the same moment. Either both wrote the same area (a unique
+      // key clash), or the database aborted one of the two transactions (a deadlock or a write conflict). Nothing
+      // of the aborted one was written, and the answer is the same: another save came first, try again.
+      if (isUniqueConstraintError(err) || isTransactionConflictError(err)) {
         throw new AppError(AGENT_PROFILE_ERROR_CONFLICT, 409)
       }
       throw err

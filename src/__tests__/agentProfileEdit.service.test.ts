@@ -22,6 +22,7 @@ beforeAll(async () => {
   }))
   jest.doMock("../helper/prismaErrors.js", () => ({
     isUniqueConstraintError: (err: unknown) => (err as { unique?: boolean } | null)?.unique === true,
+    isTransactionConflictError: (err: unknown) => (err as { aborted?: boolean } | null)?.aborted === true,
   }))
 
   const loaded = await import("../services/agentProfileEdit.service.js")
@@ -161,6 +162,15 @@ describe("agentProfileEditService.update", () => {
 
   it("answers 409 to try again when the profile was changed at the same moment", async () => {
     mockUpdate.mockRejectedValue(Object.assign(new Error("duplicate"), { unique: true }))
+
+    await expect(agentProfileEditService.update(7, INPUT)).rejects.toMatchObject({
+      statusCode: 409,
+      message: AGENT_PROFILE_ERROR_CONFLICT,
+    })
+  })
+
+  it("answers the same 409 when the database aborted one of two transactions at the same moment", async () => {
+    mockUpdate.mockRejectedValue(Object.assign(new Error("write conflict"), { aborted: true }))
 
     await expect(agentProfileEditService.update(7, INPUT)).rejects.toMatchObject({
       statusCode: 409,
