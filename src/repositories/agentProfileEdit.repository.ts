@@ -1,6 +1,7 @@
 import { prisma } from "../lib/prisma.js"
-import { findSameAgency } from "../helper/agency.js"
-import type { AgencyInput } from "../validators/admin.validator.js"
+import { resolveAgency, type AgencyChange } from "./agencyChoice.js"
+
+export type { AgencyChange }
 
 // What an agent may read about their own profile. The e-mail of the account is theirs (it is the login), so it is read
 // here for them to see; the public profile never reads it.
@@ -29,12 +30,6 @@ const OWN_PROFILE_SELECT = {
     },
   },
 } as const
-
-// What happens to the agency of the profile: it stays, it is another one that exists, or it is a new one
-export type AgencyChange =
-  | { kind: "keep" }
-  | { kind: "existing"; agencyId: number }
-  | { kind: "new"; agency: AgencyInput }
 
 export interface ProfileRecord {
   name: string
@@ -69,51 +64,21 @@ export const agentProfileEditRepository = {
       })
       if (!current) return { found: false as const }
 
-      let agencyId = current.agency_id
-
-      if (record.agency.kind === "existing") {
-        const existing = await tx.agency.findUnique({
-          where: { agency_id: record.agency.agencyId },
-          select: { agency_id: true },
-        })
-        if (!existing) return { found: true as const, agencyFound: false as const }
-        agencyId = existing.agency_id
-      } else if (record.agency.kind === "new") {
-        const input = record.agency.agency
-        // Compared in code and not in the query: whether two spellings are equal in the database depends on its
-        // collation
-        const candidates = await tx.agency.findMany({
-          where: { postcode: input.postcode },
-          select: { agency_id: true, name: true },
-        })
-        const same = findSameAgency(candidates, input.name)
-
-        if (same) {
-          agencyId = same.agency_id
-        } else {
-          const made = await tx.agency.create({
-            data: {
-              name: input.name,
-              address: input.address ?? null,
-              suburb: input.suburb,
-              state: input.state,
-              postcode: input.postcode,
-              phone: input.phone ?? null,
-              email: input.email ?? null,
-              website: input.website ?? null,
-            },
-            select: { agency_id: true },
-          })
-          agencyId = made.agency_id
-        }
-      }
+      const agency = await resolveAgency(current.agency_id, record.agency, {
+        findById: (agencyId) =>
+          tx.agency.findUnique({ where: { agency_id: agencyId }, select: { agency_id: true } }),
+        findByPostcode: (postcode) =>
+          tx.agency.findMany({ where: { postcode }, select: { agency_id: true, name: true } }),
+        create: (data) => tx.agency.create({ data, select: { agency_id: true } }),
+      })
+      if (!agency.found) return { found: true as const, agencyFound: false as const }
 
       await tx.user.update({ where: { user_id: userId }, data: { name: record.name, phone: record.phone } })
 
       await tx.agentProfile.update({
         where: { agent_id: current.agent_id },
         data: {
-          agency_id: agencyId,
+          agency_id: agency.agencyId,
           bio: record.bio,
           profile_image: record.profile_image,
           website: record.website,

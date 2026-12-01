@@ -1,4 +1,5 @@
 import { prisma } from "../lib/prisma.js"
+import { ACCOUNT_STATUS_ACTIVE } from "../constants/account.js"
 
 export type ManagedRole = "USER" | "AGENT"
 
@@ -36,9 +37,10 @@ export const userRepository = {
     return prisma.user.findUnique({ where: { user_id } })
   },
 
-  // Excludes deleted accounts. Used by auth checks.
+  // Excludes deleted accounts and disabled ones. Used by auth checks, so that an account that an admin disables stops
+  // working at once, also in a session that was started before.
   findActiveById: (user_id: number) => {
-    return prisma.user.findFirst({ where: { user_id, ...NOT_DELETED } })
+    return prisma.user.findFirst({ where: { user_id, ...NOT_DELETED, status: ACCOUNT_STATUS_ACTIVE } })
   },
 
   // Stores the IANA time zone the browser reported. A deleted account is left alone, like in every

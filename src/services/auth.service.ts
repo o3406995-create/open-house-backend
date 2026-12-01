@@ -7,8 +7,10 @@ import type { RegisterInput, LoginInput } from "../validators/auth.validator.js"
 import {
   BCRYPT_SALT_ROUNDS,
   JWT_TTL_SECONDS,
+  AUTH_ERROR_ACCOUNT_DISABLED,
   AUTH_ERROR_INVALID_CREDENTIALS,
 } from "../constants/auth.js"
+import { ACCOUNT_STATUS_ACTIVE } from "../constants/account.js"
 
 function requireEnv(name: string): string {
   const value = process.env[name]
@@ -104,9 +106,9 @@ export const authService = {
       throw new AppError(AUTH_ERROR_INVALID_CREDENTIALS, 401)
     }
 
-    if (user.status !== "ACTIVE") {
+    if (user.status !== ACCOUNT_STATUS_ACTIVE) {
       await logActivity("LOGIN", false, "Account is disabled", meta, user.user_id)
-      throw new AppError("This account has been disabled.", 403)
+      throw new AppError(AUTH_ERROR_ACCOUNT_DISABLED, 403)
     }
 
     const token = generateToken(user)
