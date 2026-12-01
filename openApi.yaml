@@ -559,6 +559,154 @@ components:
         agent:
           $ref: "#/components/schemas/AgentPublicProfile"
 
+    AgentOwnProfile:
+      type: object
+      properties:
+        agentId:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+          description: The e-mail of the account, which is the login. Read only, and only the agent sees it.
+        phone:
+          type: string
+          nullable: true
+          description: The phone of the agent, null when there is none
+        contactEmail:
+          type: string
+          nullable: true
+          description: A contact address for the public profile, null when there is none
+        bio:
+          type: string
+          nullable: true
+          description: The short biography, null when there is none
+        profileImage:
+          type: string
+          nullable: true
+          description: The address of the picture, null when there is none
+        website:
+          type: string
+          nullable: true
+          description: The website of the agent, null when there is none
+        licenseNumber:
+          type: string
+        published:
+          type: boolean
+          description: Whether the profile is listed in the public directory
+        serviceAreas:
+          type: array
+          items:
+            type: string
+          description: Where the agent says that they work, in the order that they were added
+        agency:
+          type: object
+          properties:
+            agencyId:
+              type: integer
+            name:
+              type: string
+            address:
+              type: string
+              nullable: true
+              description: The address of the agency, null when it has none
+            suburb:
+              type: string
+              nullable: true
+              description: The suburb of the agency, null when it has none
+            state:
+              type: string
+              nullable: true
+              description: The state of the agency, null when it has none
+            postcode:
+              type: string
+              nullable: true
+              description: The postcode of the agency, null when it has none
+            phone:
+              type: string
+              nullable: true
+              description: The phone of the agency, null when it has none
+            email:
+              type: string
+              nullable: true
+              description: The e-mail of the agency, null when it has none
+            website:
+              type: string
+              nullable: true
+              description: The website of the agency, null when it has none
+
+    AgentOwnProfileResponse:
+      type: object
+      properties:
+        profile:
+          $ref: "#/components/schemas/AgentOwnProfile"
+
+    UpdateAgentProfileRequest:
+      type: object
+      description: >
+        All of the first eight fields must be there, because what is not given is not kept. Null (or an empty list)
+        empties a field. Give agencyId or agency to change the agency, not both; give neither to keep it.
+      required: [name, phone, contactEmail, bio, profileImage, website, serviceAreas, published]
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        phone:
+          type: string
+          nullable: true
+          description: "6 to 30 characters: digits, spaces, + ( ) -"
+        contactEmail:
+          type: string
+          nullable: true
+          description: An e-mail address
+        bio:
+          type: string
+          nullable: true
+          maxLength: 2000
+          description: At most 2000 characters
+        profileImage:
+          type: string
+          nullable: true
+          description: A link that starts with http:// or https://
+        website:
+          type: string
+          nullable: true
+          description: A link that starts with http:// or https://
+        serviceAreas:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+          description: Suburbs (at least 2 letters) or postcodes (4 digits). The same area twice is kept once.
+        published:
+          type: boolean
+        agencyId:
+          type: integer
+          minimum: 1
+          description: An agency that exists
+        agency:
+          type: object
+          description: A new agency. The one that already has the same name in the same postcode is used instead.
+          required: [name, suburb, state, postcode]
+          properties:
+            name:
+              type: string
+            address:
+              type: string
+            suburb:
+              type: string
+            state:
+              type: string
+              enum: [ACT, NSW, NT, QLD, SA, TAS, VIC, WA]
+            postcode:
+              type: string
+            phone:
+              type: string
+            email:
+              type: string
+            website:
+              type: string
+
     SavedPropertyListItem:
       allOf:
         - $ref: "#/components/schemas/SavedProperty"
@@ -1990,3 +2138,65 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "404":
           description: Agent not found
+
+  /api/agent/profile:
+    get:
+      summary: The profile of the agent that is logged in
+      description: >
+        AGENT accounts only. The whole profile as the agent sees it: the e-mail of the account (the login, read only),
+        the published switch, the license number, the service areas and the agency. An account that has no agent
+        profile yet answers 409.
+      tags:
+        - Agent
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: The profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentOwnProfileResponse"
+        "401":
+          description: Not authenticated
+        "403":
+          description: Only AGENT accounts have a profile
+        "409":
+          description: The account has no agent profile yet
+    put:
+      summary: Replace the profile of the agent that is logged in
+      description: >
+        AGENT accounts only. No approval is needed: the change is public at once, when the profile is published. The
+        e-mail of the account (the login) and the license number are not changed here. Answers the profile as it is
+        afterwards.
+      tags:
+        - Agent
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAgentProfileRequest"
+      responses:
+        "200":
+          description: The profile as it is now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentOwnProfileResponse"
+        "400":
+          description: A field is missing or not valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+        "401":
+          description: Not authenticated
+        "403":
+          description: Only AGENT accounts have a profile
+        "404":
+          description: The agency that was asked for does not exist
+        "409":
+          description: The account has no agent profile yet, or the profile was changed at the same time
