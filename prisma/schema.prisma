@@ -95,16 +95,31 @@ model AgentProfile {
   agent_id       Int      @id @default(autoincrement())
   user_id        Int      @unique
   agency_id      Int
-  bio            String?
+  bio            String?  @db.VarChar(2000)
   profile_image  String?
   license_number String
   website        String?
+  contact_email  String?
+  published      Boolean  @default(true)
   created_at     DateTime @default(now())
   updated_at     DateTime @updatedAt
 
   user              User                   @relation(fields: [user_id], references: [user_id])
   agency            Agency                 @relation(fields: [agency_id], references: [agency_id])
   trackedProperties AgentTrackedProperty[]
+  serviceAreas      AgentServiceArea[]
+}
+
+// Where an agent says that they work. It is shown on the profile; the search of agents still looks at the agency.
+model AgentServiceArea {
+  area_id    Int      @id @default(autoincrement())
+  agent_id   Int
+  area       String
+  created_at DateTime @default(now())
+
+  agent AgentProfile @relation(fields: [agent_id], references: [agent_id], onDelete: Cascade)
+
+  @@unique([agent_id, area])
 }
 
 model Property {

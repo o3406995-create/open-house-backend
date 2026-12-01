@@ -23,6 +23,8 @@ const ROW = {
   profile_image: null,
   website: null,
   license_number: "LIC-12345",
+  contact_email: null,
+  serviceAreas: [],
   user: { name: "Alex Agent", phone: null },
   agency: {
     agency_id: 3,

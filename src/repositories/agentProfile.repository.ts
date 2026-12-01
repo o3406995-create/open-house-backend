@@ -10,7 +10,10 @@ const AGENT_PROFILE_SELECT = {
   profile_image: true,
   website: true,
   license_number: true,
+  contact_email: true,
   user: { select: { name: true, phone: true } },
+  // In the order that the agent added them: by id, so that the order does not depend on the collation of the database
+  serviceAreas: { select: { area: true }, orderBy: { area_id: "asc" } },
   agency: {
     select: {
       agency_id: true,

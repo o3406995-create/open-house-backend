@@ -5,6 +5,8 @@ export interface AgentProfileRow {
   profile_image: string | null
   website: string | null
   license_number: string
+  contact_email: string | null
+  serviceAreas: { area: string }[]
   user: { name: string; phone: string | null }
   agency: {
     agency_id: number
@@ -20,7 +22,8 @@ export interface AgentProfileRow {
 }
 
 // Built field by field on purpose: only these fields may leave, and none of them is the login or a secret of the
-// account. The phone is the one of the account, and the e-mail is the one of the agency, not of the account.
+// account. The phone is the one of the account. The e-mail of the profile is a contact address that the agent
+// chose, and the e-mail of the agency is the one of the agency: neither is the e-mail of the account.
 export function toAgentProfile(row: AgentProfileRow) {
   return {
     agentId: row.agent_id,
@@ -30,6 +33,8 @@ export function toAgentProfile(row: AgentProfileRow) {
     website: row.website,
     licenseNumber: row.license_number,
     phone: row.user.phone,
+    contactEmail: row.contact_email,
+    serviceAreas: row.serviceAreas.map((item) => item.area),
     agency: {
       agencyId: row.agency.agency_id,
       name: row.agency.name,

@@ -22,9 +22,9 @@ beforeEach(() => {
   mockFindMany.mockResolvedValue([])
 })
 
-// An agent that can be listed: an agent account that is active and not deleted. Written out here, and not taken
+// An agent that can be listed: an agent account that is published, active and not deleted. Written out here, and not taken
 // from the constants, so that a wrong constant is caught.
-const LISTED_USER = { user: { role: "AGENT", status: "ACTIVE", is_deleted: false } }
+const LISTED_USER = { published: true, user: { role: "AGENT", status: "ACTIVE", is_deleted: false } }
 
 const asked = async (agencyId?: number) => {
   await agentDirectoryRepository.listListed(agencyId)
