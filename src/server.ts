@@ -13,6 +13,7 @@ import agentPropertyRoutes from "./routes/agentProperty.routes.js"
 import agentPropertyListRoutes from "./routes/agentPropertyList.routes.js"
 import agentPropertyRemoveRoutes from "./routes/agentPropertyRemove.routes.js"
 import agentPropertyAnalyticsRoutes from "./routes/agentPropertyAnalytics.routes.js"
+import agentProfileEditRoutes from "./routes/agentProfileEdit.routes.js"
 import agencyRoutes from "./routes/agency.routes.js"
 import agentDirectoryRoutes from "./routes/agentDirectory.routes.js"
 import agentProfileRoutes from "./routes/agentProfile.routes.js"
@@ -69,6 +70,7 @@ app.use("/api/agent", agentPropertyRoutes)
 app.use("/api/agent", agentPropertyListRoutes)
 app.use("/api/agent", agentPropertyRemoveRoutes)
 app.use("/api/agent", agentPropertyAnalyticsRoutes)
+app.use("/api/agent", agentProfileEditRoutes)
 
 app.use("/api/agencies", agencyRoutes)
 app.use("/api/agents", agentDirectoryRoutes)
