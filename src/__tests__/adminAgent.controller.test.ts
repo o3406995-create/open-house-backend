@@ -12,6 +12,7 @@ import type { UpdateAdminAgentInput } from "../validators/adminAgent.validator.j
 // savedProperty.service.test.ts for why).
 const mockGet = jest.fn<(agentId: number) => Promise<unknown>>()
 const mockUpdate = jest.fn<(agentId: number, input: UpdateAdminAgentInput) => Promise<unknown>>()
+const mockRemove = jest.fn<(agentId: number) => Promise<void>>()
 
 let adminAgentController: typeof import("../controllers/adminAgent.controller.js").adminAgentController
 
@@ -20,6 +21,7 @@ beforeAll(async () => {
     adminAgentService: {
       get: (agentId: number) => mockGet(agentId),
       update: (agentId: number, input: UpdateAdminAgentInput) => mockUpdate(agentId, input),
+      remove: (agentId: number) => mockRemove(agentId),
     },
   }))
 
@@ -36,19 +38,23 @@ beforeEach(() => {
   mockUpdate.mockReset()
   mockGet.mockResolvedValue(RESULT)
   mockUpdate.mockResolvedValue(RESULT)
+  mockRemove.mockReset()
+  mockRemove.mockResolvedValue(undefined)
 })
 
 function fakeResponse() {
   const res = {
     status: jest.fn<(code: number) => unknown>(),
     json: jest.fn<(body: unknown) => unknown>(),
+    send: jest.fn<() => unknown>(),
   }
   res.status.mockReturnValue(res)
   res.json.mockReturnValue(res)
+  res.send.mockReturnValue(res)
   return res
 }
 
-async function call(method: "get" | "update", params: unknown, body?: unknown) {
+async function call(method: "get" | "update" | "remove", params: unknown, body?: unknown) {
   const req = { params, body } as unknown as Request
   const res = fakeResponse()
   const next = jest.fn<(err?: unknown) => void>()
@@ -184,5 +190,44 @@ describe("adminAgentController.update", () => {
 
     expect(next).toHaveBeenCalledWith(error)
     expect(res.status).not.toHaveBeenCalled()
+  })
+})
+
+describe("adminAgentController.remove", () => {
+  it("answers 204 with no body", async () => {
+    const { res, next } = await call("remove", { id: "5" })
+
+    expect(res.status).toHaveBeenCalledWith(204)
+    expect(res.send).toHaveBeenCalledTimes(1)
+    expect(res.json).not.toHaveBeenCalled()
+    expect(next).not.toHaveBeenCalled()
+  })
+
+  it("asks the service to delete the agent with the id of the address, as a number", async () => {
+    await call("remove", { id: "5" })
+
+    expect(mockRemove).toHaveBeenCalledTimes(1)
+    expect(mockRemove).toHaveBeenCalledWith(5)
+  })
+
+  it.each(BAD_IDS)("answers 400 and names the id for %j, and does not call the service", async (id) => {
+    const { res, next } = await call("remove", { id })
+
+    expect(res.status).toHaveBeenCalledWith(400)
+    expect(res.json).toHaveBeenCalledWith({ message: VALIDATION_ERROR_MESSAGE, errors: expect.any(Object) })
+    expect(errorKeys(res)).toEqual(["id"])
+    expect(mockRemove).not.toHaveBeenCalled()
+    expect(next).not.toHaveBeenCalled()
+  })
+
+  it("hands an error of the service to next and sends no response", async () => {
+    const error = new AppError(AGENT_ERROR_NOT_FOUND, 404)
+    mockRemove.mockRejectedValue(error)
+
+    const { res, next } = await call("remove", { id: "5" })
+
+    expect(next).toHaveBeenCalledWith(error)
+    expect(res.status).not.toHaveBeenCalled()
+    expect(res.send).not.toHaveBeenCalled()
   })
 })

@@ -49,4 +49,22 @@ export const adminAgentController = {
       next(err)
     }
   },
+
+  remove: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const params = agentIdParamSchema.safeParse(req.params)
+
+      if (!params.success) {
+        return res.status(400).json({
+          message: VALIDATION_ERROR_MESSAGE,
+          errors: params.error.flatten().fieldErrors,
+        })
+      }
+
+      await adminAgentService.remove(params.data.id)
+      return res.status(204).send()
+    } catch (err) {
+      next(err)
+    }
+  },
 }

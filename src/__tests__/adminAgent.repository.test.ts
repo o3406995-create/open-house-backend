@@ -351,3 +351,36 @@ describe("adminAgentRepository.update: the order and the answer", () => {
     await expect(run({ serviceAreas: ["Toowong"] })).rejects.toThrow("boom")
   })
 })
+
+describe("adminAgentRepository.findUserId", () => {
+  it("asks for the agent with this id whose account is an agent and is not deleted, and reads only the id of the account", async () => {
+    await adminAgentRepository.findUserId(5)
+
+    const args = mockFindFirst.mock.calls[0]?.[0] as { where: unknown; select: unknown }
+
+    expect(args.where).toEqual({ agent_id: 5, user: { role: "AGENT", is_deleted: false } })
+    expect(args.select).toEqual({ user_id: true })
+  })
+
+  it("does not ask for the status: a disabled agent can be deleted too", async () => {
+    await adminAgentRepository.findUserId(5)
+
+    expect(JSON.stringify(mockFindFirst.mock.calls[0]?.[0])).not.toContain("status")
+  })
+
+  it("answers the id of the account", async () => {
+    mockFindFirst.mockResolvedValue({ user_id: 12 })
+
+    await expect(adminAgentRepository.findUserId(5)).resolves.toBe(12)
+  })
+
+  it("answers null when there is no such agent", async () => {
+    await expect(adminAgentRepository.findUserId(5)).resolves.toBeNull()
+  })
+
+  it("passes an error of the database on", async () => {
+    mockFindFirst.mockRejectedValue(new Error("database is down"))
+
+    await expect(adminAgentRepository.findUserId(5)).rejects.toThrow("database is down")
+  })
+})

@@ -23,6 +23,10 @@ const AGENT_USER_SELECT = {
   updated_at: true,
 } as const
 
+// An agent that is not deleted: the account behind the profile is not marked as deleted. A deleted agent keeps its profile
+// in the tables, but it is not one of the agents of the agency any more.
+const NOT_DELETED_AGENT = { user: { is_deleted: false } } as const
+
 export interface AgencySummary {
   agency_id: number
   name: string
@@ -130,7 +134,7 @@ export const adminRepository = {
     const [records, total] = await prisma.$transaction([
       prisma.agency.findMany({
         where,
-        select: { ...AGENCY_SUMMARY_SELECT, _count: { select: { agents: true } } },
+        select: { ...AGENCY_SUMMARY_SELECT, _count: { select: { agents: { where: NOT_DELETED_AGENT } } } },
         orderBy: [{ name: "asc" }, { agency_id: "asc" }],
         skip: (page - 1) * pageSize,
         take: pageSize,

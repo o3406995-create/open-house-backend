@@ -26,7 +26,7 @@ const handler = (name: string) => (_req: Request, res: Response) => {
 }
 
 interface RouteCase {
-  method: "get" | "post" | "put"
+  method: "get" | "post" | "put" | "delete"
   path: string
   name: string
 }
@@ -37,6 +37,7 @@ const ROUTES: RouteCase[] = [
   { method: "get", path: "/api/admin/agencies", name: "admin.listAgencies" },
   { method: "get", path: "/api/admin/agents/5", name: "adminAgent.get" },
   { method: "put", path: "/api/admin/agents/5", name: "adminAgent.update" },
+  { method: "delete", path: "/api/admin/agents/5", name: "adminAgent.remove" },
 ]
 
 let app: Express
@@ -59,6 +60,7 @@ beforeAll(async () => {
     adminAgentController: {
       get: handler("adminAgent.get"),
       update: handler("adminAgent.update"),
+      remove: handler("adminAgent.remove"),
     },
   }))
 

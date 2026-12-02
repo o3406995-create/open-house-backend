@@ -270,7 +270,7 @@ describe("adminRepository.listAgencies", () => {
     await adminRepository.listAgencies({ page: 1, pageSize: 20 })
 
     const args = firstArg(mockListFindMany) as { select: { _count: unknown } }
-    expect(args.select._count).toEqual({ select: { agents: true } })
+    expect(args.select._count).toEqual({ select: { agents: { where: { user: { is_deleted: false } } } } })
   })
 
   it("answers the agencies and the total", async () => {

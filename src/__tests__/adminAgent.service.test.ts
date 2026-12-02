@@ -3,6 +3,8 @@ import { AGENT_ERROR_NOT_FOUND } from "../constants/agentDirectory.js"
 import { ADMIN_ERROR_AGENCY_NOT_FOUND, ADMIN_ERROR_EMAIL_TAKEN } from "../constants/admin.js"
 import { AGENT_PROFILE_ERROR_CONFLICT } from "../constants/agentProfile.js"
 import type { UpdateAdminAgentInput } from "../validators/adminAgent.validator.js"
+import { AppError } from "../lib/AppError.js"
+import { USER_ERROR_ADMIN_PROTECTED, USER_ERROR_NOT_FOUND } from "../constants/user.js"
 
 // The repository is replaced with a fake, so these tests never touch the database. The mapper is the real one: what leaves
 // the service is what is checked. Whether an error is a clash of a key, or an aborted transaction, is decided by helpers;
@@ -10,6 +12,8 @@ import type { UpdateAdminAgentInput } from "../validators/adminAgent.validator.j
 // The service is loaded AFTER the fakes are registered (see savedProperty.service.test.ts for why).
 const mockFindById = jest.fn<(agentId: number) => Promise<unknown>>()
 const mockUpdate = jest.fn<(agentId: number, record: unknown) => Promise<unknown>>()
+const mockFindUserId = jest.fn<(agentId: number) => Promise<number | null>>()
+const mockDeleteUser = jest.fn<(userId: number) => Promise<void>>()
 
 let adminAgentService: typeof import("../services/adminAgent.service.js").adminAgentService
 
@@ -18,7 +22,11 @@ beforeAll(async () => {
     adminAgentRepository: {
       findById: (agentId: number) => mockFindById(agentId),
       update: (agentId: number, record: unknown) => mockUpdate(agentId, record),
+      findUserId: (agentId: number) => mockFindUserId(agentId),
     },
+  }))
+  jest.doMock("../services/userAccount.service.js", () => ({
+    userAccountService: { deleteUser: (userId: number) => mockDeleteUser(userId) },
   }))
   jest.doMock("../helper/prismaErrors.js", () => ({
     isUniqueConstraintError: (err: unknown) => (err as { unique?: boolean } | null)?.unique === true,
@@ -61,6 +69,10 @@ beforeEach(() => {
   mockUpdate.mockReset()
   mockFindById.mockResolvedValue(ROW)
   mockUpdate.mockResolvedValue({ kind: "updated", row: ROW })
+  mockFindUserId.mockReset()
+  mockDeleteUser.mockReset()
+  mockFindUserId.mockResolvedValue(12)
+  mockDeleteUser.mockResolvedValue(undefined)
 })
 
 describe("adminAgentService.get", () => {
@@ -234,5 +246,58 @@ describe("adminAgentService.update: the answer", () => {
     mockUpdate.mockRejectedValue(new Error("database is down"))
 
     await expect(adminAgentService.update(5, { name: "Blair" })).rejects.toThrow("database is down")
+  })
+})
+
+describe("adminAgentService.remove", () => {
+  it("asks for the account of the agent with this id", async () => {
+    await adminAgentService.remove(5)
+
+    expect(mockFindUserId).toHaveBeenCalledTimes(1)
+    expect(mockFindUserId).toHaveBeenCalledWith(5)
+  })
+
+  it("deletes the account that it found, and answers nothing", async () => {
+    await expect(adminAgentService.remove(5)).resolves.toBeUndefined()
+
+    expect(mockDeleteUser).toHaveBeenCalledTimes(1)
+    expect(mockDeleteUser).toHaveBeenCalledWith(12)
+  })
+
+  it("answers 404 when there is no such agent, and deletes nothing", async () => {
+    mockFindUserId.mockResolvedValue(null)
+
+    await expect(adminAgentService.remove(5)).rejects.toMatchObject({
+      statusCode: 404,
+      message: AGENT_ERROR_NOT_FOUND,
+    })
+    expect(mockDeleteUser).not.toHaveBeenCalled()
+  })
+
+  it("answers the same 404 when another request deleted the account a moment ago", async () => {
+    mockDeleteUser.mockRejectedValue(new AppError(USER_ERROR_NOT_FOUND, 404))
+
+    await expect(adminAgentService.remove(5)).rejects.toMatchObject({
+      statusCode: 404,
+      message: AGENT_ERROR_NOT_FOUND,
+    })
+  })
+
+  it("passes on what it does not know, a 403 for an admin included", async () => {
+    mockDeleteUser.mockRejectedValue(new AppError(USER_ERROR_ADMIN_PROTECTED, 403))
+
+    await expect(adminAgentService.remove(5)).rejects.toMatchObject({
+      statusCode: 403,
+      message: USER_ERROR_ADMIN_PROTECTED,
+    })
+  })
+
+  it("passes an error of the database on, from the look and from the write", async () => {
+    mockFindUserId.mockRejectedValue(new Error("database is down"))
+    await expect(adminAgentService.remove(5)).rejects.toThrow("database is down")
+
+    mockFindUserId.mockResolvedValue(12)
+    mockDeleteUser.mockRejectedValue(new Error("write failed"))
+    await expect(adminAgentService.remove(5)).rejects.toThrow("write failed")
   })
 })
