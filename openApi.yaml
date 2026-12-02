@@ -707,6 +707,152 @@ components:
             website:
               type: string
 
+    AdminAgentDetail:
+      type: object
+      properties:
+        agentId:
+          type: integer
+        userId:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+          description: "The login e-mail of the account. It is not the contact e-mail of the public profile."
+        phone:
+          type: string
+          nullable: true
+          description: "The phone of the agent, null when there is none"
+        status:
+          type: string
+          enum: [ACTIVE, DISABLED]
+        licenseNumber:
+          type: string
+        contactEmail:
+          type: string
+          nullable: true
+          description: "The contact address of the public profile, null when there is none"
+        bio:
+          type: string
+          nullable: true
+          description: "The short biography, null when there is none"
+        profileImage:
+          type: string
+          nullable: true
+          description: "The address of the picture, null when there is none"
+        website:
+          type: string
+          nullable: true
+          description: "The website of the agent, null when there is none"
+        published:
+          type: boolean
+        serviceAreas:
+          type: array
+          items:
+            type: string
+        agency:
+          type: object
+          properties:
+            agencyId:
+              type: integer
+            name:
+              type: string
+            address:
+              type: string
+              nullable: true
+              description: "The address of the agency, null when it has none"
+            suburb:
+              type: string
+              nullable: true
+              description: "The suburb of the agency, null when it has none"
+            state:
+              type: string
+              nullable: true
+              description: "The state of the agency, null when it has none"
+            postcode:
+              type: string
+              nullable: true
+              description: "The postcode of the agency, null when it has none"
+            phone:
+              type: string
+              nullable: true
+              description: "The phone of the agency, null when it has none"
+            email:
+              type: string
+              nullable: true
+              description: "The e-mail of the agency, null when it has none"
+            website:
+              type: string
+              nullable: true
+              description: "The website of the agency, null when it has none"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    AdminAgentDetailResponse:
+      type: object
+      properties:
+        agent:
+          $ref: "#/components/schemas/AdminAgentDetail"
+
+    UpdateAdminAgentRequest:
+      type: object
+      minProperties: 1
+      description: "At least one field must be given. Only the fields that are given are changed, and null empties a field that may be empty. Give agencyId or agency to change the agency, never both. The password and the role cannot be changed here."
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          nullable: true
+          description: "6 to 30 characters of digits, spaces, + ( ) -"
+        status:
+          type: string
+          enum: [ACTIVE, DISABLED]
+          description: "A disabled account cannot log in, and the sessions that it already has stop working."
+        licenseNumber:
+          type: string
+          maxLength: 50
+        contactEmail:
+          type: string
+          nullable: true
+          description: "An e-mail address"
+        bio:
+          type: string
+          nullable: true
+          maxLength: 2000
+          description: "At most 2000 characters"
+        profileImage:
+          type: string
+          nullable: true
+          description: "A link that starts with http or https"
+        website:
+          type: string
+          nullable: true
+          description: "A link that starts with http or https"
+        serviceAreas:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+          description: "Suburbs or postcodes. The whole list is replaced."
+        published:
+          type: boolean
+        agencyId:
+          type: integer
+          minimum: 1
+          description: "An agency that exists"
+        agency:
+          type: object
+          description: "A new agency. The one that already has the same name in the same postcode is used instead."
+
     SavedPropertyListItem:
       allOf:
         - $ref: "#/components/schemas/SavedProperty"
@@ -2200,3 +2346,81 @@ paths:
           description: The agency that was asked for does not exist
         "409":
           description: The account has no agent profile yet, or the profile was changed at the same time
+
+  /api/admin/agents/{id}:
+    get:
+      summary: Read an agent
+      description: "Admin only. The agent by the id of the profile. The account (the login e-mail and the status), the license number, the public profile, the areas and the agency. A disabled agent is found too, a deleted account is not. The password is never read."
+      tags:
+        - Admin
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          description: "The id of the agent profile (agentId)"
+      responses:
+        "200":
+          description: The agent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAgentDetailResponse"
+        "400":
+          description: The id is not a positive integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+        "401":
+          description: Not authenticated
+        "403":
+          description: Not an admin
+        "404":
+          description: Agent not found
+    put:
+      summary: Change an agent
+      description: "Admin only. Changes only the fields that are given, at least one, in one transaction. The account has name, email (it must not belong to another account), phone and status. The profile has licenseNumber, contactEmail, bio, profileImage, website, serviceAreas, published and the agency. The rules of the profile fields are those of PUT /api/agent/profile. Answers the agent as it is afterwards."
+      tags:
+        - Admin
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          description: "The id of the agent profile (agentId)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAdminAgentRequest"
+      responses:
+        "200":
+          description: The agent as it is now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAgentDetailResponse"
+        "400":
+          description: The id is not valid, no field was given, or a field is not valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+        "401":
+          description: Not authenticated
+        "403":
+          description: Not an admin
+        "404":
+          description: The agent, or the agency that was asked for, does not exist
+        "409":
+          description: The e-mail belongs to another account, or the agent was changed at the same time

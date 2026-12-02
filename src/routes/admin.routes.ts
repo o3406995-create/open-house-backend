@@ -1,5 +1,6 @@
 import { Router } from "express"
 import { adminController } from "../controllers/admin.controller.js"
+import { adminAgentController } from "../controllers/adminAgent.controller.js"
 import { requireAuth } from "../middleware/auth.middleware.js"
 import { requireAdmin } from "../middleware/requireRole.middleware.js"
 
@@ -137,5 +138,115 @@ router.post("/agents", requireAuth, requireAdmin, adminController.createAgent)
  *         description: Not an admin
  */
 router.get("/agencies", requireAuth, requireAdmin, adminController.listAgencies)
+
+/**
+ * @swagger
+ * /api/admin/agents/{id}:
+ *   get:
+ *     summary: Read an agent
+ *     description: >
+ *       Admin-only. The agent by the id of the profile (agentId): the account (the login e-mail and the status), the
+ *       license number, the public profile, the areas and the agency. A disabled agent is found too; a deleted account is
+ *       not. The password is never read.
+ *     tags:
+ *       - Admin
+ *     security:
+ *       - cookieAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *     responses:
+ *       "200":
+ *         description: Returned as { agent }
+ *       "400":
+ *         description: The id is not a positive integer
+ *       "401":
+ *         description: Not authenticated
+ *       "403":
+ *         description: Not an admin
+ *       "404":
+ *         description: Agent not found
+ *   put:
+ *     summary: Change an agent
+ *     description: >
+ *       Admin-only. Changes only the fields that are given (at least one). The account: name, email (must not belong to
+ *       another account), phone, status (ACTIVE or DISABLED; a disabled account cannot log in, and its sessions stop
+ *       working). The profile: licenseNumber, contactEmail, bio, profileImage, website, serviceAreas (replaces the whole
+ *       list), published, and the agency (agencyId of one that exists, or agency for a new one; never both). The rules of
+ *       the profile fields are those of the agent's own PUT /api/agent/profile. The password and the role cannot be
+ *       changed here. Answers the agent as it is afterwards. Everything is written in one transaction.
+ *     tags:
+ *       - Admin
+ *     security:
+ *       - cookieAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               name:
+ *                 type: string
+ *               email:
+ *                 type: string
+ *                 format: email
+ *               phone:
+ *                 type: string
+ *                 nullable: true
+ *               status:
+ *                 type: string
+ *                 enum: [ACTIVE, DISABLED]
+ *               licenseNumber:
+ *                 type: string
+ *               contactEmail:
+ *                 type: string
+ *                 nullable: true
+ *               bio:
+ *                 type: string
+ *                 nullable: true
+ *               profileImage:
+ *                 type: string
+ *                 nullable: true
+ *               website:
+ *                 type: string
+ *                 nullable: true
+ *               serviceAreas:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *               published:
+ *                 type: boolean
+ *               agencyId:
+ *                 type: integer
+ *               agency:
+ *                 type: object
+ *     responses:
+ *       "200":
+ *         description: Returned as { agent }
+ *       "400":
+ *         description: No field was given, or a field is not valid
+ *       "401":
+ *         description: Not authenticated
+ *       "403":
+ *         description: Not an admin
+ *       "404":
+ *         description: The agent, or the agency that was asked for, does not exist
+ *       "409":
+ *         description: The e-mail belongs to another account, or the agent was changed at the same time
+ */
+router.get("/agents/:id", requireAuth, requireAdmin, adminAgentController.get)
+router.put("/agents/:id", requireAuth, requireAdmin, adminAgentController.update)
 
 export default router

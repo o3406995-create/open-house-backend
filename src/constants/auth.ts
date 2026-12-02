@@ -7,3 +7,4 @@ export const PASSWORD_MIN_LENGTH = 8
 export const AUTH_ERROR_NOT_AUTHENTICATED = "Not authenticated."
 export const AUTH_ERROR_INVALID_SESSION = "Invalid or expired session."
 export const AUTH_ERROR_INVALID_CREDENTIALS = "Invalid email or password."
+export const AUTH_ERROR_ACCOUNT_DISABLED = "This account has been disabled."

@@ -26,7 +26,7 @@ const handler = (name: string) => (_req: Request, res: Response) => {
 }
 
 interface RouteCase {
-  method: "get" | "post"
+  method: "get" | "post" | "put"
   path: string
   name: string
 }
@@ -35,6 +35,8 @@ interface RouteCase {
 const ROUTES: RouteCase[] = [
   { method: "post", path: "/api/admin/agents", name: "admin.createAgent" },
   { method: "get", path: "/api/admin/agencies", name: "admin.listAgencies" },
+  { method: "get", path: "/api/admin/agents/5", name: "adminAgent.get" },
+  { method: "put", path: "/api/admin/agents/5", name: "adminAgent.update" },
 ]
 
 let app: Express
@@ -51,6 +53,12 @@ beforeAll(async () => {
     adminController: {
       createAgent: handler("admin.createAgent"),
       listAgencies: handler("admin.listAgencies"),
+    },
+  }))
+  jest.doMock("../controllers/adminAgent.controller.js", () => ({
+    adminAgentController: {
+      get: handler("adminAgent.get"),
+      update: handler("adminAgent.update"),
     },
   }))
 
@@ -80,7 +88,7 @@ const cookieFor = (role: string, secret = SECRET) =>
 function call(route: RouteCase, cookie?: string) {
   const req = request(app)[route.method](route.path)
   if (cookie) req.set("Cookie", cookie)
-  return route.method === "post" ? req.send({}) : req
+  return route.method === "post" || route.method === "put" ? req.send({}) : req
 }
 
 for (const route of ROUTES) {
