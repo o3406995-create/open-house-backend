@@ -3,6 +3,7 @@ import type { AgencyChange } from "../repositories/agencyChoice.js"
 import { AppError } from "../lib/AppError.js"
 import { isTransactionConflictError, isUniqueConstraintError } from "../helper/prismaErrors.js"
 import { toAdminAgent } from "../mappers/adminAgentMapper.js"
+import { userAccountService } from "./userAccount.service.js"
 import { AGENT_ERROR_NOT_FOUND } from "../constants/agentDirectory.js"
 import { ADMIN_ERROR_AGENCY_NOT_FOUND, ADMIN_ERROR_EMAIL_TAKEN } from "../constants/admin.js"
 import { AGENT_PROFILE_ERROR_CONFLICT } from "../constants/agentProfile.js"
@@ -73,5 +74,28 @@ export const adminAgentService = {
     }
 
     return { agent: toAdminAgent(result.row) }
+  },
+
+  // Deletes the account of an agent the way every account is deleted (userAccountService): the account is marked as deleted,
+  // in one statement, and nothing else is touched. The profile, the areas and the tracked properties stay in the tables, but
+  // nothing can reach them any more: login, sessions, the public directory and the public profile all need an account that
+  // is not deleted. An id that is not an agent, a deleted agent, and an agent that another request deleted a moment ago all
+  // answer 404.
+  remove: async (agentId: number) => {
+    const userId = await adminAgentRepository.findUserId(agentId)
+
+    if (userId === null) {
+      throw new AppError(AGENT_ERROR_NOT_FOUND, 404)
+    }
+
+    try {
+      await userAccountService.deleteUser(userId)
+    } catch (err) {
+      // Deleted by another request between the look and the write: the same answer as for an agent that is not there
+      if (err instanceof AppError && err.statusCode === 404) {
+        throw new AppError(AGENT_ERROR_NOT_FOUND, 404)
+      }
+      throw err
+    }
   },
 }

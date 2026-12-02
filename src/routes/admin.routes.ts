@@ -245,8 +245,38 @@ router.get("/agencies", requireAuth, requireAdmin, adminController.listAgencies)
  *         description: The agent, or the agency that was asked for, does not exist
  *       "409":
  *         description: The e-mail belongs to another account, or the agent was changed at the same time
+ *   delete:
+ *     summary: Delete an agent
+ *     description: >
+ *       Admin-only. Marks the account of the agent as deleted, the way every account is deleted. The agent cannot log in
+ *       any more, its sessions stop working, and it leaves the public directory and the public profile. The profile, the
+ *       areas and the tracked properties stay in the tables, but nothing can reach them. The e-mail stays taken. Deleting
+ *       an agent twice answers 404 the second time. An admin cannot be deleted here.
+ *     tags:
+ *       - Admin
+ *     security:
+ *       - cookieAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *     responses:
+ *       "204":
+ *         description: Deleted
+ *       "400":
+ *         description: The id is not a positive integer
+ *       "401":
+ *         description: Not authenticated
+ *       "403":
+ *         description: Not an admin
+ *       "404":
+ *         description: Agent not found
  */
 router.get("/agents/:id", requireAuth, requireAdmin, adminAgentController.get)
 router.put("/agents/:id", requireAuth, requireAdmin, adminAgentController.update)
+router.delete("/agents/:id", requireAuth, requireAdmin, adminAgentController.remove)
 
 export default router

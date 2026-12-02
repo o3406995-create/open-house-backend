@@ -56,6 +56,17 @@ export interface AdminAgentRecord {
 const TRANSACTION_OPTIONS = { maxWait: 5000, timeout: 15000 }
 
 export const adminAgentRepository = {
+  // The id of the account of an agent that exists (an AGENT account that is not deleted). A disabled agent is included, so
+  // that it can be deleted too.
+  findUserId: async (agentId: number): Promise<number | null> => {
+    const found = await prisma.agentProfile.findFirst({
+      where: { agent_id: agentId, ...EXISTING_AGENT },
+      select: { user_id: true },
+    })
+
+    return found ? found.user_id : null
+  },
+
   // The agent, or null when there is none (or the account is deleted)
   findById: (agentId: number) => {
     return prisma.agentProfile.findFirst({
