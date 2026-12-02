@@ -3,6 +3,7 @@ import { adminController } from "../controllers/admin.controller.js"
 import { adminAgentController } from "../controllers/adminAgent.controller.js"
 import { adminAccountController } from "../controllers/adminAccount.controller.js"
 import { adminAccountUpdateController } from "../controllers/adminAccountUpdate.controller.js"
+import { adminAccountDeleteController } from "../controllers/adminAccountDelete.controller.js"
 import { requireAuth } from "../middleware/auth.middleware.js"
 import { requireAdmin } from "../middleware/requireRole.middleware.js"
 
@@ -389,7 +390,37 @@ router.get("/accounts", requireAuth, requireAdmin, adminAccountController.list)
  *         description: Account not found
  *       "409":
  *         description: The e-mail belongs to another account, or the account was changed at the same time
+ *   delete:
+ *     summary: Delete an account
+ *     description: >
+ *       Admin-only. Marks the account of a user or an agent as deleted, the way every account is deleted (for an agent it
+ *       is the same as DELETE /api/admin/agents/{id}). The account cannot log in any more, its sessions stop working, and
+ *       no reminders are sent to it. What is linked to it stays in the tables, but nothing reaches it. The e-mail stays
+ *       taken. Deleting an account twice answers 404 the second time. An admin cannot be deleted.
+ *     tags:
+ *       - Admin
+ *     security:
+ *       - cookieAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *     responses:
+ *       "204":
+ *         description: Deleted
+ *       "400":
+ *         description: The id is not a positive integer
+ *       "401":
+ *         description: Not authenticated
+ *       "403":
+ *         description: Not an admin, or the account is the account of an admin
+ *       "404":
+ *         description: Account not found, or deleted already
  */
 router.put("/accounts/:id", requireAuth, requireAdmin, adminAccountUpdateController.update)
+router.delete("/accounts/:id", requireAuth, requireAdmin, adminAccountDeleteController.remove)
 
 export default router
