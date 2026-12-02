@@ -1,6 +1,7 @@
 import { Router } from "express"
 import { adminController } from "../controllers/admin.controller.js"
 import { adminAgentController } from "../controllers/adminAgent.controller.js"
+import { adminAccountController } from "../controllers/adminAccount.controller.js"
 import { requireAuth } from "../middleware/auth.middleware.js"
 import { requireAdmin } from "../middleware/requireRole.middleware.js"
 
@@ -278,5 +279,60 @@ router.get("/agencies", requireAuth, requireAdmin, adminController.listAgencies)
 router.get("/agents/:id", requireAuth, requireAdmin, adminAgentController.get)
 router.put("/agents/:id", requireAuth, requireAdmin, adminAgentController.update)
 router.delete("/agents/:id", requireAuth, requireAdmin, adminAgentController.remove)
+
+/**
+ * @swagger
+ * /api/admin/accounts:
+ *   get:
+ *     summary: List the accounts
+ *     description: >
+ *       Admin-only. The accounts of users and agents that are not deleted, newest first, a page at a time. Admin accounts
+ *       are never in the list. The search q finds a part of the name or of the e-mail, whatever the capitals. An agent
+ *       comes with the id of its profile (agentId) and its agency; every other account has null for both. Disabled
+ *       accounts are in the list, and role and status narrow it. The password is never read.
+ *     tags:
+ *       - Admin
+ *     security:
+ *       - cookieAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: q
+ *         schema:
+ *           type: string
+ *           maxLength: 100
+ *       - in: query
+ *         name: role
+ *         schema:
+ *           type: string
+ *           enum: [USER, AGENT]
+ *       - in: query
+ *         name: status
+ *         schema:
+ *           type: string
+ *           enum: [ACTIVE, DISABLED]
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *       - in: query
+ *         name: pageSize
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 50
+ *           default: 20
+ *     responses:
+ *       "200":
+ *         description: Returned as { accounts, total, page, pageSize }
+ *       "400":
+ *         description: Invalid q, role, status, page or pageSize
+ *       "401":
+ *         description: Not authenticated
+ *       "403":
+ *         description: Not an admin
+ */
+router.get("/accounts", requireAuth, requireAdmin, adminAccountController.list)
 
 export default router

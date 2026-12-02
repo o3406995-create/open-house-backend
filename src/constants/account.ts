@@ -13,3 +13,18 @@ export const ACCOUNT_ROLE_AGENT = "AGENT" as const
 // An update that changes nothing is refused. The message is filed under this key, because the answer lists the errors by field.
 export const ADMIN_UPDATE_EMPTY_PATH = "body"
 export const ADMIN_UPDATE_ERROR_EMPTY = "Give at least one field to change."
+
+// The accounts that an admin can look at: every kind except ADMIN
+export const ACCOUNT_LIST_ROLES = ["USER", "AGENT"] as const
+
+export type AccountListRole = (typeof ACCOUNT_LIST_ROLES)[number]
+
+export const ACCOUNT_SEARCH_MAX_LENGTH = 100
+export const ACCOUNT_LIST_DEFAULT_PAGE = 1
+export const ACCOUNT_LIST_DEFAULT_PAGE_SIZE = 20
+export const ACCOUNT_LIST_MAX_PAGE_SIZE = 50
+
+export const ACCOUNT_ERROR_SEARCH = `q must be 1 to ${ACCOUNT_SEARCH_MAX_LENGTH} characters`
+export const ACCOUNT_ERROR_ROLE = `role must be ${ACCOUNT_LIST_ROLES.join(" or ")}`
+export const ACCOUNT_ERROR_PAGE = "page must be a positive integer"
+export const ACCOUNT_ERROR_PAGE_SIZE = `pageSize must be an integer between 1 and ${ACCOUNT_LIST_MAX_PAGE_SIZE}`
