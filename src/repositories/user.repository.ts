@@ -1,29 +1,9 @@
 import { prisma } from "../lib/prisma.js"
 import { ACCOUNT_STATUS_ACTIVE } from "../constants/account.js"
 
-export type ManagedRole = "USER" | "AGENT"
-
-export interface ListUsersParams {
-  role?: ManagedRole | undefined
-  page: number
-  pageSize: number
-}
-
 // Single source of truth for "not deleted". Every business query on User
 // must spread this, so deleted accounts can never leak into results.
 const NOT_DELETED = { is_deleted: false } as const
-
-// Explicit select so password_hash can never leak through list results
-const PUBLIC_USER_SELECT = {
-  user_id: true,
-  name: true,
-  email: true,
-  phone: true,
-  role: true,
-  status: true,
-  created_at: true,
-  updated_at: true,
-} as const
 
 export const userRepository = {
   // Includes deleted accounts on purpose: a deleted account still owns its email,
@@ -63,27 +43,6 @@ export const userRepository = {
         role: data.role ?? "USER",
       },
     })
-  },
-
-  // Never returns ADMIN accounts or deleted accounts.
-  getAllUsers: async ({ role, page, pageSize }: ListUsersParams) => {
-    const where = {
-      ...NOT_DELETED,
-      role: role ?? { not: "ADMIN" as const },
-    }
-
-    const [users, total] = await prisma.$transaction([
-      prisma.user.findMany({
-        where,
-        select: PUBLIC_USER_SELECT,
-        orderBy: [{ created_at: "desc" }, { user_id: "desc" }],
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-      }),
-      prisma.user.count({ where }),
-    ])
-
-    return { users, total }
   },
 
   // Check-and-update in ONE atomic statement: the WHERE only matches a row that is
