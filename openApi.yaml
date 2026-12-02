@@ -853,6 +853,57 @@ components:
           type: object
           description: "A new agency. The one that already has the same name in the same postcode is used instead."
 
+    AdminAccountListItem:
+      type: object
+      properties:
+        userId:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+          nullable: true
+          description: "The phone of the account, null when there is none"
+        role:
+          type: string
+          enum: [USER, AGENT]
+        status:
+          type: string
+          enum: [ACTIVE, DISABLED]
+        createdAt:
+          type: string
+          format: date-time
+        agentId:
+          type: integer
+          nullable: true
+          description: "The id of the agent profile, null for a user and for an agent that has no profile yet"
+        agency:
+          type: object
+          nullable: true
+          description: "The agency of the agent, null when there is no profile"
+          properties:
+            agencyId:
+              type: integer
+            name:
+              type: string
+
+    AdminAccountList:
+      type: object
+      properties:
+        accounts:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminAccountListItem"
+        total:
+          type: integer
+          description: "How many accounts match, not how many are on the page"
+        page:
+          type: integer
+        pageSize:
+          type: integer
+
     SavedPropertyListItem:
       allOf:
         - $ref: "#/components/schemas/SavedProperty"
@@ -2454,3 +2505,59 @@ paths:
           description: Not an admin
         "404":
           description: Agent not found
+
+  /api/admin/accounts:
+    get:
+      summary: List the accounts
+      description: "Admin only. The accounts of users and agents that are not deleted, newest first, a page at a time. Admin accounts are never in the list. The search q finds a part of the name or of the e-mail, whatever the capitals. An agent comes with the id of its profile and its agency, every other account has null for both. Disabled accounts are in the list, and role and status narrow it. The password is never read."
+      tags:
+        - Admin
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: query
+          name: q
+          schema:
+            type: string
+            maxLength: 100
+          description: "A part of the name or of the e-mail"
+        - in: query
+          name: role
+          schema:
+            type: string
+            enum: [USER, AGENT]
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [ACTIVE, DISABLED]
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - in: query
+          name: pageSize
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        "200":
+          description: The accounts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAccountList"
+        "400":
+          description: Invalid q, role, status, page or pageSize
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+        "401":
+          description: Not authenticated
+        "403":
+          description: Not an admin
