@@ -2,7 +2,7 @@ import { prisma } from "../lib/prisma.js"
 import { ACCOUNT_LIST_ROLES, type AccountListRole, type AccountStatus } from "../constants/account.js"
 
 // Explicit select, so that the password can never leave through a list
-const ACCOUNT_SELECT = {
+export const ACCOUNT_SELECT = {
   user_id: true,
   name: true,
   email: true,

@@ -1,4 +1,5 @@
 import { prisma } from "../lib/prisma.js"
+import { ACCOUNT_STATUS_ACTIVE } from "../constants/account.js"
 import { OPEN_HOUSE_STATUS_SCHEDULED } from "../constants/myOpenHouse.js"
 import {
   NOTIFICATION_BATCH_SIZE,
@@ -17,13 +18,13 @@ export interface NewReminderRow {
 
 export const scheduleReminderRepository = {
   // The entries of My Open Houses that are still UPCOMING and start within the window, of users who
-  // are not deleted, with the time zone of the user and what a reminder needs. Only open houses that
+  // are not deleted or disabled, with the time zone of the user and what a reminder needs. Only open houses that
   // are scheduled and can be shown (a listing and an open house with an external id) count.
   findDueCandidates: (from: Date, to: Date) => {
     return prisma.userOpenHouse.findMany({
       where: {
         status: UPCOMING_ENTRY_STATUS,
-        user: { is_deleted: false, role: REMINDER_ROLE },
+        user: { is_deleted: false, role: REMINDER_ROLE, status: ACCOUNT_STATUS_ACTIVE },
         openHouse: {
           status: OPEN_HOUSE_STATUS_SCHEDULED,
           external_id: { not: null },

@@ -1,6 +1,7 @@
 import { prisma } from "../lib/prisma.js"
 import { given } from "../helper/given.js"
 import { resolveAgency, type AgencyChange } from "./agencyChoice.js"
+import { accountColumns, emailTakenByAnother } from "./accountChange.js"
 import { ACCOUNT_ROLE_AGENT, type AccountStatus } from "../constants/account.js"
 
 // What an admin reads of an agent: the whole profile and the account behind it. The password is never read, and the areas
@@ -86,10 +87,12 @@ export const adminAgentRepository = {
       })
       if (!current) return { kind: "not_found" as const }
 
-      if (record.email !== undefined) {
-        const owner = await tx.user.findUnique({ where: { email: record.email }, select: { user_id: true } })
-        if (owner && owner.user_id !== current.user_id) return { kind: "email_taken" as const }
-      }
+      const emailTaken = await emailTakenByAnother(
+        (email) => tx.user.findUnique({ where: { email }, select: { user_id: true } }),
+        current.user_id,
+        record.email,
+      )
+      if (emailTaken) return { kind: "email_taken" as const }
 
       const agency = await resolveAgency(current.agency_id, record.agency, {
         findById: (agencyId) =>
@@ -100,12 +103,7 @@ export const adminAgentRepository = {
       })
       if (!agency.found) return { kind: "agency_not_found" as const }
 
-      const accountData = given({
-        name: record.name,
-        email: record.email,
-        phone: record.phone,
-        status: record.status,
-      })
+      const accountData = accountColumns(record)
       if (Object.keys(accountData).length > 0) {
         await tx.user.update({ where: { user_id: current.user_id }, data: accountData })
       }

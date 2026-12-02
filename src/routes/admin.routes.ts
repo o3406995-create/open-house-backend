@@ -2,6 +2,7 @@ import { Router } from "express"
 import { adminController } from "../controllers/admin.controller.js"
 import { adminAgentController } from "../controllers/adminAgent.controller.js"
 import { adminAccountController } from "../controllers/adminAccount.controller.js"
+import { adminAccountUpdateController } from "../controllers/adminAccountUpdate.controller.js"
 import { requireAuth } from "../middleware/auth.middleware.js"
 import { requireAdmin } from "../middleware/requireRole.middleware.js"
 
@@ -334,5 +335,61 @@ router.delete("/agents/:id", requireAuth, requireAdmin, adminAgentController.rem
  *         description: Not an admin
  */
 router.get("/accounts", requireAuth, requireAdmin, adminAccountController.list)
+
+/**
+ * @swagger
+ * /api/admin/accounts/{id}:
+ *   put:
+ *     summary: Change an account
+ *     description: >
+ *       Admin-only. Changes only the fields that are given (at least one) of the account of a user or an agent, in one
+ *       transaction. They are name, email (it must not belong to another account), phone (null empties it) and status
+ *       (ACTIVE or DISABLED; a disabled account cannot log in, and its sessions stop working). The id is the id of the account
+ *       (userId in the list), not the id of the agent profile. The password and the role cannot be changed here. An admin
+ *       cannot be changed (403) and a deleted account is not found (404). Answers the account as an item of the list.
+ *     tags:
+ *       - Admin
+ *     security:
+ *       - cookieAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               name:
+ *                 type: string
+ *               email:
+ *                 type: string
+ *                 format: email
+ *               phone:
+ *                 type: string
+ *                 nullable: true
+ *               status:
+ *                 type: string
+ *                 enum: [ACTIVE, DISABLED]
+ *     responses:
+ *       "200":
+ *         description: Returned as { account }
+ *       "400":
+ *         description: The id is not valid, no field was given, or a field is not valid
+ *       "401":
+ *         description: Not authenticated
+ *       "403":
+ *         description: Not an admin, or the account is the account of an admin
+ *       "404":
+ *         description: Account not found
+ *       "409":
+ *         description: The e-mail belongs to another account, or the account was changed at the same time
+ */
+router.put("/accounts/:id", requireAuth, requireAdmin, adminAccountUpdateController.update)
 
 export default router
