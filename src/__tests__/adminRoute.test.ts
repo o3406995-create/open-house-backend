@@ -39,6 +39,7 @@ const ROUTES: RouteCase[] = [
   { method: "put", path: "/api/admin/agents/5", name: "adminAgent.update" },
   { method: "delete", path: "/api/admin/agents/5", name: "adminAgent.remove" },
   { method: "get", path: "/api/admin/accounts", name: "adminAccount.list" },
+  { method: "put", path: "/api/admin/accounts/12", name: "adminAccountUpdate.update" },
 ]
 
 let app: Express
@@ -66,6 +67,9 @@ beforeAll(async () => {
   }))
   jest.doMock("../controllers/adminAccount.controller.js", () => ({
     adminAccountController: { list: handler("adminAccount.list") },
+  }))
+  jest.doMock("../controllers/adminAccountUpdate.controller.js", () => ({
+    adminAccountUpdateController: { update: handler("adminAccountUpdate.update") },
   }))
 
   const { default: adminRoutes } = await import("../routes/admin.routes.js")

@@ -904,6 +904,32 @@ components:
         pageSize:
           type: integer
 
+    UpdateAccountRequest:
+      type: object
+      minProperties: 1
+      description: "At least one field must be given. Only the fields that are given are changed, and null empties the phone. The password and the role cannot be changed here."
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          nullable: true
+          description: "6 to 30 characters of digits, spaces, + ( ) -"
+        status:
+          type: string
+          enum: [ACTIVE, DISABLED]
+          description: "A disabled account cannot log in, and the sessions that it already has stop working."
+
+    AdminAccountResponse:
+      type: object
+      properties:
+        account:
+          $ref: "#/components/schemas/AdminAccountListItem"
+
     SavedPropertyListItem:
       allOf:
         - $ref: "#/components/schemas/SavedProperty"
@@ -2561,3 +2587,47 @@ paths:
           description: Not authenticated
         "403":
           description: Not an admin
+
+  /api/admin/accounts/{id}:
+    put:
+      summary: Change an account
+      description: "Admin only. Changes only the fields that are given, at least one, of the account of a user or an agent, in one transaction. They are name, email (it must not belong to another account), phone (null empties it) and status (a disabled account cannot log in, and its sessions stop working). The id is the id of the account (userId in the list), not the id of the agent profile. The password and the role cannot be changed here. An admin cannot be changed (403) and a deleted account is not found (404). Answers the account as an item of the list."
+      tags:
+        - Admin
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          description: "The id of the account (userId in the list)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAccountRequest"
+      responses:
+        "200":
+          description: The account as it is now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAccountResponse"
+        "400":
+          description: The id is not valid, no field was given, or a field is not valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+        "401":
+          description: Not authenticated
+        "403":
+          description: Not an admin, or the account is the account of an admin
+        "404":
+          description: Account not found
+        "409":
+          description: The e-mail belongs to another account, or the account was changed at the same time

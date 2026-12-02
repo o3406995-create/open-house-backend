@@ -55,7 +55,7 @@ describe("scheduleReminderRepository.findDueCandidates", () => {
     expect(mockFindMany).toHaveBeenCalledWith({
       where: {
         status: "UPCOMING",
-        user: { is_deleted: false, role: "USER" },
+        user: { is_deleted: false, role: "USER", status: "ACTIVE" },
         openHouse: {
           status: "SCHEDULED",
           external_id: { not: null },
