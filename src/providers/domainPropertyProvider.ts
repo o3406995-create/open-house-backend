@@ -5,6 +5,15 @@ import { AppError } from "../lib/AppError.js"
 import {
   DEFAULT_DOMAIN_API_BASE_URL,
   DEFAULT_DOMAIN_AUTH_URL,
+  DOMAIN_ERROR_AUTH_FAILED,
+  DOMAIN_ERROR_AUTH_REJECTED,
+  DOMAIN_ERROR_BAD_RESPONSE,
+  DOMAIN_ERROR_RATE_LIMITED,
+  DOMAIN_ERROR_REQUEST_FAILED,
+  DOMAIN_ERROR_TIMEOUT,
+  DOMAIN_ERROR_UNREACHABLE,
+  DOMAIN_REQUEST_TIMEOUT_MS,
+  DOMAIN_TIMEOUT_ERROR_NAMES,
 } from "../constants/domainApi.js"
 
 function requireEnv(name: string): string {
@@ -20,6 +29,39 @@ const API_BASE_URL = process.env.DOMAIN_API_BASE_URL || DEFAULT_DOMAIN_API_BASE_
 
 let cachedToken: { value: string; expiresAt: number } | null = null
 
+// Whether an error says that the request was given up (the timeout of the request, or an abort). Looked at by its name: the
+// error is made by the runtime, and its class is not always the one of this module.
+function isTimeout(err: unknown): boolean {
+  return typeof err === "object" && err !== null && "name" in err && DOMAIN_TIMEOUT_ERROR_NAMES.includes(String(err.name))
+}
+
+// Every request to the data source goes through here, so that none of them can wait for ever, and none of them fails with an
+// error that is not about the data source: it is out of reach (502) or it is too slow (504).
+async function requestDomain(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, { ...init, signal: AbortSignal.timeout(DOMAIN_REQUEST_TIMEOUT_MS) })
+  } catch (err) {
+    throw isTimeout(err) ? new AppError(DOMAIN_ERROR_TIMEOUT, 504) : new AppError(DOMAIN_ERROR_UNREACHABLE, 502)
+  }
+}
+
+// The body of an answer. The same timeout covers reading it, so a slow body is a 504 too; a body that is not JSON is a 502.
+async function readJson(response: Response): Promise<unknown> {
+  try {
+    return await response.json()
+  } catch (err) {
+    throw isTimeout(err) ? new AppError(DOMAIN_ERROR_TIMEOUT, 504) : new AppError(DOMAIN_ERROR_BAD_RESPONSE, 502)
+  }
+}
+
+function isToken(value: unknown): value is { access_token: string; expires_in: number } {
+  if (typeof value !== "object" || value === null) return false
+
+  const { access_token, expires_in } = value as Record<string, unknown>
+
+  return typeof access_token === "string" && access_token !== "" && typeof expires_in === "number"
+}
+
 async function getAccessToken(): Promise<string> {
   if (cachedToken && cachedToken.expiresAt > Date.now()) {
     return cachedToken.value
@@ -28,7 +70,7 @@ async function getAccessToken(): Promise<string> {
   const clientId = requireEnv("DOMAIN_CLIENT_ID")
   const clientSecret = requireEnv("DOMAIN_CLIENT_SECRET")
 
-  const response = await fetch(AUTH_URL, {
+  const response = await requestDomain(AUTH_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
@@ -38,10 +80,14 @@ async function getAccessToken(): Promise<string> {
   })
 
   if (!response.ok) {
-    throw new AppError("Failed to authenticate with Domain API.", 502)
+    throw new AppError(DOMAIN_ERROR_AUTH_FAILED, 502)
   }
 
-  const data = (await response.json()) as { access_token: string; expires_in: number }
+  const data = await readJson(response)
+
+  if (!isToken(data)) {
+    throw new AppError(DOMAIN_ERROR_BAD_RESPONSE, 502)
+  }
 
   // Cache the token, expiring 60 seconds early as a safety buffer
   cachedToken = {
@@ -52,10 +98,10 @@ async function getAccessToken(): Promise<string> {
   return cachedToken.value
 }
 
-async function domainFetch(path: string, init?: RequestInit): Promise<Response> {
+async function domainFetch(path: string, init?: RequestInit, allowNotFound = false): Promise<Response> {
   const token = await getAccessToken()
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await requestDomain(`${API_BASE_URL}${path}`, {
     ...init,
     headers: {
       ...init?.headers,
@@ -64,14 +110,18 @@ async function domainFetch(path: string, init?: RequestInit): Promise<Response> 
     },
   })
 
+  // A listing that is not there is an answer, not a failure: the caller says what it means (getById answers null)
+  if (allowNotFound && response.status === 404) {
+    return response
+  }
   if (response.status === 401) {
-    throw new AppError("Domain API authentication failed.", 502)
+    throw new AppError(DOMAIN_ERROR_AUTH_REJECTED, 502)
   }
   if (response.status === 429) {
-    throw new AppError("Domain API rate limit exceeded.", 503)
+    throw new AppError(DOMAIN_ERROR_RATE_LIMITED, 503)
   }
   if (!response.ok) {
-    throw new AppError(`Domain API request failed with status ${response.status}.`, 502)
+    throw new AppError(DOMAIN_ERROR_REQUEST_FAILED(response.status), 502)
   }
 
   return response
@@ -105,7 +155,13 @@ export const domainPropertyProvider: PropertyDataProvider = {
       body: JSON.stringify(buildSearchBody(criteria)),
     })
 
-    const results = (await response.json()) as Array<{ type: string; listing?: unknown }>
+    const body = await readJson(response)
+
+    if (!Array.isArray(body)) {
+      throw new AppError(DOMAIN_ERROR_BAD_RESPONSE, 502)
+    }
+
+    const results = body as Array<{ type: string; listing?: unknown }>
 
     // Only PropertyListing items are handled for now; Project (grouped apartment) results are skipped
     return results
@@ -114,13 +170,13 @@ export const domainPropertyProvider: PropertyDataProvider = {
   },
 
   getById: async (externalId: string): Promise<PropertyDetailDTO | null> => {
-    const response = await domainFetch(`/listings/${externalId}`)
+    const response = await domainFetch(`/listings/${externalId}`, undefined, true)
 
     if (response.status === 404) {
       return null
     }
 
-    const detail = await response.json()
+    const detail = await readJson(response)
     return mapDetailToDTO(detail as Parameters<typeof mapDetailToDTO>[0])
   },
 }
