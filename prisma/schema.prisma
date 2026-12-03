@@ -139,6 +139,7 @@ model Property {
   longitude     Float?
   description   String?        @db.Text
   listing_url   String?        @db.VarChar(2048)
+  thumbnail_url String?        @db.VarChar(2048)
   status        PropertyStatus @default(DRAFT)
   // When the open houses of this property were last recorded; null until the first time. That
   // first recording is the baseline and sends no notification.

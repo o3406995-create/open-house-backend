@@ -16,6 +16,8 @@ export interface PropertySnapshot {
   property_type: string
   latitude: number | null
   longitude: number | null
+  // Missing in a snapshot that was stored before the column existed, and null when the provider had no picture
+  thumbnail_url?: string | null | undefined
 }
 
 function toPropertySource(value: string | null): PropertySource | null {
@@ -23,7 +25,7 @@ function toPropertySource(value: string | null): PropertySource | null {
 }
 
 // Builds a summary from the stored snapshot. Fields that are not stored locally
-// (car spaces, thumbnail, open houses) are empty.
+// (car spaces, open houses) are empty.
 export function snapshotToSummary(snapshot: PropertySnapshot): PropertySummaryDTO | null {
   const source = toPropertySource(snapshot.source)
   if (!snapshot.external_id || !source) return null
@@ -43,7 +45,7 @@ export function snapshotToSummary(snapshot: PropertySnapshot): PropertySummaryDT
     propertyType: snapshot.property_type,
     latitude: snapshot.latitude,
     longitude: snapshot.longitude,
-    thumbnailUrl: null,
+    thumbnailUrl: snapshot.thumbnail_url ?? null,
     openHouses: [],
   }
 }

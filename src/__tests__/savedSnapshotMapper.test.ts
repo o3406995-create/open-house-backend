@@ -35,9 +35,22 @@ describe("snapshotToSummary", () => {
   it("leaves the fields that are not stored locally empty", () => {
     expect(snapshotToSummary(snapshot())).toMatchObject({
       carSpaces: null,
-      thumbnailUrl: null,
       openHouses: [],
     })
+  })
+
+  it("shows the thumbnail that was stored with the snapshot", () => {
+    expect(snapshotToSummary(snapshot({ thumbnail_url: "https://example.com/first.jpg" }))?.thumbnailUrl).toBe(
+      "https://example.com/first.jpg",
+    )
+  })
+
+  it("has no thumbnail when the column is empty", () => {
+    expect(snapshotToSummary(snapshot({ thumbnail_url: null }))?.thumbnailUrl).toBeNull()
+  })
+
+  it("has no thumbnail for a snapshot that was stored before the column existed", () => {
+    expect(snapshotToSummary(snapshot())?.thumbnailUrl).toBeNull()
   })
 
   it("uses the withheld-price label when there is no display price", () => {

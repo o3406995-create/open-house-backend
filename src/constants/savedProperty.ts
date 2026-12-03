@@ -32,3 +32,6 @@ export const LISTING_STATUS = {
 } as const
 
 export type ListingStatus = (typeof LISTING_STATUS)[keyof typeof LISTING_STATUS]
+
+// The length of the column of the address of the picture. A longer address is not stored: the database would refuse the row.
+export const PROPERTY_THUMBNAIL_MAX_LENGTH = 2048
