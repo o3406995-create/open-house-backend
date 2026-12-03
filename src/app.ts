@@ -4,7 +4,7 @@ import cors from "cors"
 import swaggerUi from "swagger-ui-express"
 import swaggerSpec from "./lib/swagger.js"
 import authRoutes from "./routes/auth.routes.js"
-import { errorHandler } from "./middleware/errorHandler.js"
+import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js"
 import cookieParser from "cookie-parser"
 import usersRoutes from "./routes/users.routes.js"
 import propertyRoutes from "./routes/property.routes.js"
@@ -18,6 +18,7 @@ import agencyRoutes from "./routes/agency.routes.js"
 import agentDirectoryRoutes from "./routes/agentDirectory.routes.js"
 import agentProfileRoutes from "./routes/agentProfile.routes.js"
 import { DEFAULT_CORS_ORIGIN } from "./constants/server.js"
+import { JSON_BODY_LIMIT } from "./constants/errors.js"
 import savedPropertyRoutes from "./routes/savedProperty.routes.js"
 import myOpenHouseRoutes from "./routes/myOpenHouse.routes.js"
 import noteRoutes from "./routes/note.routes.js"
@@ -39,7 +40,7 @@ app.use(
   }),
 )
 
-app.use(express.json())
+app.use(express.json({ limit: JSON_BODY_LIMIT }))
 app.use(cookieParser())
 
 app.get("/", (req, res) => {
@@ -76,4 +77,6 @@ app.use("/api/agencies", agencyRoutes)
 app.use("/api/agents", agentDirectoryRoutes)
 app.use("/api/agents", agentProfileRoutes)
 
+// What no route answered: a path that does not exist answers in JSON like everything else, then the errors
+app.use(notFoundHandler)
 app.use(errorHandler)
