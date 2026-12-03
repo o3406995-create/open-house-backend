@@ -1,4 +1,5 @@
 import { Router } from "express"
+import { requireJsonBody } from "../middleware/requireJsonBody.middleware.js"
 import { agentPropertyController } from "../controllers/agentProperty.controller.js"
 import { requireAuth } from "../middleware/auth.middleware.js"
 import { requireAgent } from "../middleware/requireRole.middleware.js"
@@ -48,6 +49,6 @@ const router = Router()
  *       409:
  *         description: The account has no agent profile yet
  */
-router.post("/my-properties", requireAuth, requireAgent, agentPropertyController.add)
+router.post("/my-properties", requireAuth, requireAgent, requireJsonBody, agentPropertyController.add)
 
 export default router

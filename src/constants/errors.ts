@@ -8,6 +8,11 @@ export const ERROR_DUPLICATE = "That already exists."
 export const ERROR_RECORD_NOT_FOUND = "Not found."
 export const ERROR_CONFLICT = "The request conflicted with another request. Try again."
 
+// What a route that reads a JSON body says when the body is not an object (there is none, it is an array, or it is not JSON at
+// all), and the name of the field that the message is about
+export const ERROR_BODY_NOT_OBJECT = "The request body must be a JSON object."
+export const ERROR_BODY_FIELD = "body"
+
 // The largest body of a JSON request (the default of the parser, written down)
 export const JSON_BODY_LIMIT = "100kb"
 

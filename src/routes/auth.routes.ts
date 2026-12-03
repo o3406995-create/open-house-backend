@@ -1,4 +1,5 @@
 import { Router } from "express"
+import { requireJsonBody } from "../middleware/requireJsonBody.middleware.js"
 import { authController } from "../controllers/auth.controller.js"
 
 const router = Router()
@@ -42,7 +43,7 @@ const router = Router()
  *       409:
  *         description: Email is already registered
  */
-router.post("/register", authController.register)
+router.post("/register", requireJsonBody, authController.register)
 
 /**
  * @swagger
@@ -102,7 +103,7 @@ router.post("/register", authController.register)
  *       403:
  *         description: Account is disabled
  */
-router.post("/login", authController.login)
+router.post("/login", requireJsonBody, authController.login)
 
 /**
  * @swagger
