@@ -1,4 +1,5 @@
 import { Router } from "express"
+import { requireJsonBody } from "../middleware/requireJsonBody.middleware.js"
 import { adminController } from "../controllers/admin.controller.js"
 import { adminAgentController } from "../controllers/adminAgent.controller.js"
 import { adminAccountController } from "../controllers/adminAccount.controller.js"
@@ -95,7 +96,7 @@ const router = Router()
  *       "409":
  *         description: Email already registered
  */
-router.post("/agents", requireAuth, requireAdmin, adminController.createAgent)
+router.post("/agents", requireAuth, requireAdmin, requireJsonBody, adminController.createAgent)
 
 /**
  * @swagger
@@ -279,7 +280,7 @@ router.get("/agencies", requireAuth, requireAdmin, adminController.listAgencies)
  *         description: Agent not found
  */
 router.get("/agents/:id", requireAuth, requireAdmin, adminAgentController.get)
-router.put("/agents/:id", requireAuth, requireAdmin, adminAgentController.update)
+router.put("/agents/:id", requireAuth, requireAdmin, requireJsonBody, adminAgentController.update)
 router.delete("/agents/:id", requireAuth, requireAdmin, adminAgentController.remove)
 
 /**
@@ -420,7 +421,7 @@ router.get("/accounts", requireAuth, requireAdmin, adminAccountController.list)
  *       "404":
  *         description: Account not found, or deleted already
  */
-router.put("/accounts/:id", requireAuth, requireAdmin, adminAccountUpdateController.update)
+router.put("/accounts/:id", requireAuth, requireAdmin, requireJsonBody, adminAccountUpdateController.update)
 router.delete("/accounts/:id", requireAuth, requireAdmin, adminAccountDeleteController.remove)
 
 export default router

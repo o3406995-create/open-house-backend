@@ -87,6 +87,8 @@ const cookieFor = (role: string, secret = SECRET) =>
 function send(method: "get" | "post" | "delete", path: string, cookie?: string) {
   const req = request(app)[method](path)
   if (cookie) req.set("Cookie", cookie)
+  // The route checks that there is a JSON body before its handler is reached, so a POST sends an empty one
+  if (method === "post") req.send({})
   return req
 }
 

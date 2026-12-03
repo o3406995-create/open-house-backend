@@ -1,4 +1,5 @@
 import { Router } from "express"
+import { requireJsonBody } from "../middleware/requireJsonBody.middleware.js"
 import { agentProfileEditController } from "../controllers/agentProfileEdit.controller.js"
 import { requireAuth } from "../middleware/auth.middleware.js"
 import { requireAgent } from "../middleware/requireRole.middleware.js"
@@ -93,6 +94,6 @@ const router = Router()
  *         description: The account has no agent profile yet, or the profile was changed at the same time
  */
 router.get("/profile", requireAuth, requireAgent, agentProfileEditController.get)
-router.put("/profile", requireAuth, requireAgent, agentProfileEditController.update)
+router.put("/profile", requireAuth, requireAgent, requireJsonBody, agentProfileEditController.update)
 
 export default router
