@@ -128,8 +128,6 @@ describe("requireAuth: the account", () => {
   })
 
   it("takes the role from the account, and not from the token: a token that says ADMIN does not make an admin", async () => {
-    mockFindActiveById.mockResolvedValue({ user_id: 7, role: "USER" })
-
     const { req } = await withToken(sign({ sub: "7", role: "ADMIN" }))
 
     expect(req.userRole).toBe("USER")
