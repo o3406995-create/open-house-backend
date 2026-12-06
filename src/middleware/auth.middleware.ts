@@ -37,9 +37,12 @@ export async function requireAuth(
     return next(new AppError(AUTH_ERROR_NOT_AUTHENTICATED, 401))
   }
 
-  let payload: JwtPayload
+  // A server without the secret is misconfigured: that is an error of the server (it throws here), not a bad session
+    const secret = requireEnv("JWT_SECRET")
+
+    let payload: JwtPayload
   try {
-    payload = jwt.verify(token, requireEnv("JWT_SECRET")) as JwtPayload
+    payload = jwt.verify(token, secret) as JwtPayload
   } catch {
     return next(new AppError(AUTH_ERROR_INVALID_SESSION, 401))
   }
