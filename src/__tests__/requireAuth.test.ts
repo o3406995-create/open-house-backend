@@ -143,3 +143,31 @@ describe("requireAuth: the account", () => {
     expect(req.userId).toBeUndefined()
   })
 })
+
+describe("requireAuth: a server without the secret", () => {
+  it("fails with an error and not with a 401: a missing secret is the fault of the server, not of the session", async () => {
+    delete process.env.JWT_SECRET
+
+    try {
+      await expect(withToken(sign({ sub: "7", role: "USER" }))).rejects.toThrow(
+        "Missing required environment variable: JWT_SECRET"
+      )
+    } finally {
+      process.env.JWT_SECRET = SECRET
+    }
+
+    expect(mockFindActiveById).not.toHaveBeenCalled()
+  })
+
+  it("still answers 401 'Not authenticated' to a request without a cookie, whatever the secret", async () => {
+    delete process.env.JWT_SECRET
+
+    try {
+      const { next } = await run({})
+
+      expect(next).toHaveBeenCalledWith(refused(AUTH_ERROR_NOT_AUTHENTICATED))
+    } finally {
+      process.env.JWT_SECRET = SECRET
+    }
+  })
+})
