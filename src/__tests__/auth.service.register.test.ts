@@ -140,6 +140,7 @@ describe("authService.register: an e-mail that is taken", () => {
     await expect(register()).rejects.toBeDefined()
 
     expect(mockLog).toHaveBeenCalledWith(expect.objectContaining({ action: "REGISTER", success: false }))
+    expect((mockLog.mock.calls[0]?.[0] as { user_id?: number }).user_id).toBeUndefined()
   })
 })
 
