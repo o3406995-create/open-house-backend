@@ -1,4 +1,5 @@
 import { Router } from "express"
+import { requireJsonBody } from "../middleware/requireJsonBody.middleware.js"
 import { authController } from "../controllers/auth.controller.js"
 import { requireAuth } from "../middleware/auth.middleware.js"
 import { userTimeZoneController } from "../controllers/userTimeZone.controller.js"
@@ -63,6 +64,6 @@ router.get(
  *       401:
  *         description: Not authenticated
  */
-router.put("/me/time-zone", requireAuth, userTimeZoneController.set)
+router.put("/me/time-zone", requireAuth, requireJsonBody, userTimeZoneController.set)
 
 export default router

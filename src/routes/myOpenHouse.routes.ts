@@ -1,4 +1,5 @@
 import { Router } from "express"
+import { requireJsonBody } from "../middleware/requireJsonBody.middleware.js"
 import { myOpenHouseController } from "../controllers/myOpenHouse.controller.js"
 import { requireAuth } from "../middleware/auth.middleware.js"
 import { requireUser } from "../middleware/requireRole.middleware.js"
@@ -80,7 +81,7 @@ const router = Router()
  *       403:
  *         description: Only USER accounts have My Open Houses
  */
-router.post("/", requireAuth, requireUser, myOpenHouseController.add)
+router.post("/", requireAuth, requireUser, requireJsonBody, myOpenHouseController.add)
 router.get("/", requireAuth, requireUser, myOpenHouseController.list)
 
 /**

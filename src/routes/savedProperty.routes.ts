@@ -1,4 +1,5 @@
 import { Router } from "express"
+import { requireJsonBody } from "../middleware/requireJsonBody.middleware.js"
 import { savedPropertyController } from "../controllers/savedProperty.controller.js"
 import { requireAuth } from "../middleware/auth.middleware.js"
 import { requireUser } from "../middleware/requireRole.middleware.js"
@@ -78,7 +79,7 @@ const router = Router()
  *       403:
  *         description: Only USER accounts have saved properties
  */
-router.post("/", requireAuth, requireUser, savedPropertyController.save)
+router.post("/", requireAuth, requireUser, requireJsonBody, savedPropertyController.save)
 router.get("/", requireAuth, requireUser, savedPropertyController.list)
 
 /**

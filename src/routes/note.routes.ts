@@ -1,4 +1,5 @@
 import { Router } from "express"
+import { requireJsonBody } from "../middleware/requireJsonBody.middleware.js"
 import { noteController } from "../controllers/note.controller.js"
 import { requireAuth } from "../middleware/auth.middleware.js"
 import { requireUser } from "../middleware/requireRole.middleware.js"
@@ -53,7 +54,7 @@ const router = Router()
  *       409:
  *         description: This item already has a note
  */
-router.post("/", requireAuth, requireUser, noteController.create)
+router.post("/", requireAuth, requireUser, requireJsonBody, noteController.create)
 
 /**
  * @swagger
@@ -122,7 +123,7 @@ router.post("/", requireAuth, requireUser, noteController.create)
  *       404:
  *         description: Note not found
  */
-router.put("/:noteId", requireAuth, requireUser, noteController.update)
+router.put("/:noteId", requireAuth, requireUser, requireJsonBody, noteController.update)
 router.delete("/:noteId", requireAuth, requireUser, noteController.remove)
 
 export default router

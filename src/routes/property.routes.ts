@@ -1,4 +1,5 @@
 import { Router } from "express"
+import { requireJsonBody } from "../middleware/requireJsonBody.middleware.js"
 import { propertyController } from "../controllers/property.controller.js"
 import { requireAuth } from "../middleware/auth.middleware.js"
 
@@ -51,7 +52,7 @@ const router = Router()
  *       401:
  *         description: Not authenticated
  */
-router.post("/search", requireAuth, propertyController.search)
+router.post("/search", requireAuth, requireJsonBody, propertyController.search)
 
 /**
  * @swagger
