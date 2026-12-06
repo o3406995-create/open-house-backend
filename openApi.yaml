@@ -2,7 +2,17 @@ openapi: 3.0.0
 info:
   title: OpenHouse API
   version: 1.0.0
-  description: API documentation for the OpenHouse backend
+  description: |
+    API documentation for the OpenHouse backend.
+
+    Every error is answered in JSON, never as a page. The routes below list the errors of their own; these can come from any route:
+
+    - 400 The body of a request that has one is not valid JSON (`Error`: "The request body is not valid JSON."), or it is JSON that is not an object (`ValidationError`, with the problem under `errors.body`).
+    - 404 There is no such route (`Error`: "Route not found.").
+    - 413 The body of the request is larger than 100 kB (`Error`).
+    - 500 Something went wrong that is not the fault of the request (`Error`: "Internal server error."). The details are only in the log of the server.
+
+    The routes that ask the property data source (the search of properties and the saved properties) can also answer 502 (the data source cannot be reached, refuses us or answers something that is not understood), 503 (it is limiting the requests) or 504 (it does not answer in time), all as `Error`.
 servers:
   - url: http://localhost:3000
     description: Local development server
@@ -107,6 +117,14 @@ components:
               type: string
           example:
             email: ["Invalid email address"]
+
+    Error:
+      type: object
+      description: The answer of every error that is not a validation error. The message says what went wrong in words that can be shown to a person.
+      properties:
+        message:
+          type: string
+          example: Route not found.
 
     OpenHouse:
       type: object
@@ -1042,6 +1060,10 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "409":
           description: Email is already registered (including emails of deleted accounts)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/auth/login:
     post:
@@ -1091,8 +1113,16 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Invalid email or password
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Account is disabled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/auth/logout:
     post:
@@ -1133,8 +1163,16 @@ paths:
                     $ref: "#/components/schemas/User"
         "401":
           description: Not authenticated, session expired, or account deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/users/me/time-zone:
     put:
@@ -1171,6 +1209,10 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/properties/search:
     post:
@@ -1263,6 +1305,10 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/properties/{externalId}:
     get:
@@ -1299,8 +1345,16 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: Property not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/saved-properties:
     post:
@@ -1354,10 +1408,22 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Only USER accounts can save properties
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: Property not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
     get:
       summary: List the saved properties of the current user
       description: >
@@ -1409,8 +1475,16 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Only USER accounts have saved properties
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/saved-properties/{savedPropertyId}:
     delete:
@@ -1442,10 +1516,22 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Only USER accounts have saved properties
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: Saved property not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/my-open-houses:
     post:
@@ -1487,12 +1573,28 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Only USER accounts have My Open Houses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: Property not found, or the open house does not belong to it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "409":
           description: The open house was cancelled or has already finished
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
     get:
       summary: List My Open Houses
       description: >
@@ -1525,8 +1627,16 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Only USER accounts have My Open Houses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/my-open-houses/{myOpenHouseId}:
     delete:
@@ -1558,10 +1668,22 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Only USER accounts have My Open Houses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: My open house not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/my-open-houses/{myOpenHouseId}/attended:
     patch:
@@ -1594,12 +1716,28 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Only USER accounts have My Open Houses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: My open house not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "409":
           description: The open house has not started yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/notes:
     post:
@@ -1644,12 +1782,28 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Only USER accounts have notes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: Saved property or open house not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "409":
           description: This item already has a note
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/notes/{noteId}:
     put:
       summary: Change the text of a note
@@ -1690,10 +1844,22 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Only USER accounts have notes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: Note not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
     delete:
       summary: Delete a note
       description: USER accounts only. A note that does not exist, or that belongs to another user, is a 404.
@@ -1720,10 +1886,22 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Only USER accounts have notes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: Note not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/notifications:
     get:
@@ -1779,8 +1957,16 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Only USER accounts have notifications
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/notifications/{notificationId}/read:
     patch:
       summary: Mark one of the notifications of the current user as read
@@ -1818,10 +2004,22 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Only USER accounts have notifications
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: Notification not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/internal/jobs/schedule-reminders:
     post:
@@ -1851,8 +2049,16 @@ paths:
                     $ref: "#/components/schemas/ReminderRun"
         "401":
           description: Wrong or missing secret
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: The jobs are switched off (no JOB_SECRET on the server)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/admin/agents:
     post:
@@ -1945,12 +2151,28 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: The agency does not exist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "409":
           description: Email already registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/admin/agencies:
     get:
@@ -2014,8 +2236,16 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/agent/my-properties:
     post:
@@ -2071,12 +2301,28 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Only AGENT accounts can track properties
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: Property not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "409":
           description: The account has no agent profile yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
     get:
       summary: List the properties that the agent tracks
       description: >
@@ -2129,10 +2375,22 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Only AGENT accounts have a watchlist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "409":
           description: The account has no agent profile yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/agent/my-properties/{trackedId}:
     delete:
@@ -2164,12 +2422,28 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Only AGENT accounts have a watchlist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: Tracked property not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "409":
           description: The account has no agent profile yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/agent/my-properties/{trackedId}/analytics:
     get:
@@ -2218,12 +2492,28 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Only AGENT accounts can see them
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: Tracked property not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "409":
           description: The account has no agent profile yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/agencies:
     get:
@@ -2361,6 +2651,10 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "404":
           description: Agent not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/agent/profile:
     get:
@@ -2382,10 +2676,22 @@ paths:
                 $ref: "#/components/schemas/AgentOwnProfileResponse"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Only AGENT accounts have a profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "409":
           description: The account has no agent profile yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
     put:
       summary: Replace the profile of the agent that is logged in
       description: >
@@ -2417,12 +2723,28 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Only AGENT accounts have a profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: The agency that was asked for does not exist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "409":
           description: The account has no agent profile yet, or the profile was changed at the same time
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/admin/agents/{id}:
     get:
@@ -2455,10 +2777,22 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: Agent not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
     put:
       summary: Change an agent
       description: "Admin only. Changes only the fields that are given, at least one, in one transaction. The account has name, email (it must not belong to another account), phone and status. The profile has licenseNumber, contactEmail, bio, profileImage, website, serviceAreas, published and the agency. The rules of the profile fields are those of PUT /api/agent/profile. Answers the agent as it is afterwards."
@@ -2495,12 +2829,28 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: The agent, or the agency that was asked for, does not exist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "409":
           description: The e-mail belongs to another account, or the agent was changed at the same time
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
     delete:
       summary: Delete an agent
       description: "Admin only. Marks the account of the agent as deleted, the way every account is deleted. The agent cannot log in any more, its sessions stop working, and it leaves the public directory and the public profile. The profile, the areas and the tracked properties stay in the tables, but nothing can reach them. The e-mail stays taken. Deleting an agent twice answers 404 the second time. An admin cannot be deleted here."
@@ -2527,10 +2877,22 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: Agent not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/admin/accounts:
     get:
@@ -2585,8 +2947,16 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/admin/accounts/{id}:
     put:
@@ -2625,12 +2995,28 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Not an admin, or the account is the account of an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: Account not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "409":
           description: The e-mail belongs to another account, or the account was changed at the same time
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
     delete:
       summary: Delete an account
       description: "Admin only. Marks the account of a user or an agent as deleted, the way every account is deleted (for an agent it is the same as DELETE /api/admin/agents/{id}). The account cannot log in any more, its sessions stop working, and no reminders are sent to it. What is linked to it stays in the tables, but nothing reaches it. The e-mail stays taken. Deleting an account twice answers 404 the second time. An admin cannot be deleted."
@@ -2657,7 +3043,19 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "403":
           description: Not an admin, or the account is the account of an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           description: Account not found, or deleted already
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
