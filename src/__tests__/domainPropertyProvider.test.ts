@@ -303,3 +303,54 @@ describe("domainPropertyProvider.getById: an answer that cannot be read", () => 
     await expect(provider.getById("123")).rejects.toEqual(appError(502, DOMAIN_ERROR_BAD_RESPONSE))
   })
 })
+
+describe("domainPropertyProvider: the token expires", () => {
+  const START = 1_800_000_000_000
+  const EXPIRES_IN_SECONDS = 3600
+  // The provider keeps the token for the time it is valid, less a safety buffer of a minute
+  const LIFETIME_MS = EXPIRES_IN_SECONDS * 1000 - 60_000
+
+  // One search at each moment (milliseconds after START); the data source gives token-1, token-2, ... in turn
+  async function searchAt(moments: number[]) {
+    let issued = 0
+    domainSays({ token: () => json({ access_token: `token-${++issued}`, expires_in: EXPIRES_IN_SECONDS }) })
+    const provider = await load()
+    const now = jest.spyOn(Date, "now")
+
+    try {
+      for (const moment of moments) {
+        now.mockReturnValue(START + moment)
+        await provider.search(CRITERIA)
+      }
+    } finally {
+      now.mockRestore()
+    }
+  }
+
+  const tokenCalls = () => calls.filter((call) => call.url === DEFAULT_DOMAIN_AUTH_URL)
+  const apiCalls = () => calls.filter((call) => call.url !== DEFAULT_DOMAIN_AUTH_URL)
+
+  it("keeps the token until a minute before it expires", async () => {
+    await searchAt([0, LIFETIME_MS - 1])
+
+    expect(tokenCalls()).toHaveLength(1)
+    expect(headersOf(apiCalls()[1])["Authorization"]).toBe("Bearer token-1")
+  })
+
+  it("asks for a new token when that minute has come", async () => {
+    await searchAt([0, LIFETIME_MS])
+
+    expect(tokenCalls()).toHaveLength(2)
+  })
+
+  it("uses the new token for the requests after that", async () => {
+    await searchAt([0, LIFETIME_MS, LIFETIME_MS + 1])
+
+    expect(apiCalls().map((call) => headersOf(call)["Authorization"])).toEqual([
+      "Bearer token-1",
+      "Bearer token-2",
+      "Bearer token-2",
+    ])
+    expect(tokenCalls()).toHaveLength(2)
+  })
+})
