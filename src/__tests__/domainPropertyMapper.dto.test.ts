@@ -341,3 +341,9 @@ describe("the shape of what Domain gives and what the mock data gives", () => {
     expect(domainAgent && mock1.agent && keys(domainAgent)).toEqual(mock1.agent && keys(mock1.agent))
   })
 })
+
+describe("mapDetailToDTO: a land size of 0", () => {
+  it("keeps it, as a size and not as a missing one", () => {
+    expect(detailOf(detailWith({ landAreaSqm: 0 })).landSizeSqm).toBe(0)
+  })
+})
