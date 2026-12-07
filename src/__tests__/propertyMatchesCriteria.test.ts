@@ -162,3 +162,64 @@ describe("propertyMatchesCriteria: all criteria together", () => {
     expect(propertyMatchesCriteria(property(own), ALL)).toBe(false)
   })
 })
+
+// The dates are about the open houses. This one is on 10 December 2026, from 10:00 to 10:30 (UTC).
+type OpenHouse = PropertyDetailDTO["openHouses"][number]
+const openHouse = (start: string, end: string, status: OpenHouse["status"] = "SCHEDULED"): OpenHouse => ({
+  externalId: `oh-${start}`,
+  startDatetime: new Date(start),
+  endDatetime: new Date(end),
+  status,
+})
+const OPEN = openHouse("2026-12-10T10:00:00.000Z", "2026-12-10T10:30:00.000Z")
+const withOpenHouse = property({ openHouses: [OPEN] })
+
+describe("propertyMatchesCriteria: the dates", () => {
+  const DATES: [string, Partial<PropertySearchCriteria>, boolean][] = [
+    ["a window around the open house keeps it", { startDate: new Date("2026-12-10T00:00:00.000Z"), endDate: new Date("2026-12-11T00:00:00.000Z") }, true],
+    ["a start date exactly at the end of the open house keeps it", { startDate: new Date("2026-12-10T10:30:00.000Z") }, true],
+    ["a start date just after the end of the open house drops it", { startDate: new Date("2026-12-10T10:30:00.001Z") }, false],
+    ["an end date exactly at the start of the open house keeps it", { endDate: new Date("2026-12-10T10:00:00.000Z") }, true],
+    ["an end date just before the start of the open house drops it", { endDate: new Date("2026-12-10T09:59:59.999Z") }, false],
+    ["a start date alone, before the open house, keeps it", { startDate: new Date("2026-12-09T00:00:00.000Z") }, true],
+    ["a start date alone, after the open house, drops it", { startDate: new Date("2026-12-11T00:00:00.000Z") }, false],
+    ["an end date alone, after the open house, keeps it", { endDate: new Date("2026-12-11T00:00:00.000Z") }, true],
+    ["an end date alone, before the open house, drops it", { endDate: new Date("2026-12-09T00:00:00.000Z") }, false],
+  ]
+
+  it.each(DATES)("%s", (_label, extra, expected) => {
+    expect(propertyMatchesCriteria(withOpenHouse, criteria(extra))).toBe(expected)
+  })
+
+  it("does not look at the open houses when no date is asked for, so a property without any stays", () => {
+    expect(propertyMatchesCriteria(property({ openHouses: [] }), criteria())).toBe(true)
+  })
+
+  it.each<[string, Partial<PropertySearchCriteria>]>([
+    ["a start date", { startDate: new Date("2026-12-01T00:00:00.000Z") }],
+    ["an end date", { endDate: new Date("2026-12-31T00:00:00.000Z") }],
+  ])("drops a property without any open house when %s is asked for", (_label, extra) => {
+    expect(propertyMatchesCriteria(property({ openHouses: [] }), criteria(extra))).toBe(false)
+  })
+
+  it("does not count a cancelled open house", () => {
+    const cancelled = property({ openHouses: [openHouse("2026-12-10T10:00:00.000Z", "2026-12-10T10:30:00.000Z", "CANCELLED")] })
+    const window = { startDate: new Date("2026-12-10T00:00:00.000Z"), endDate: new Date("2026-12-11T00:00:00.000Z") }
+
+    expect(propertyMatchesCriteria(cancelled, criteria(window))).toBe(false)
+  })
+
+  it("keeps a property when one of its open houses is in the window and the other is not", () => {
+    const two = property({ openHouses: [openHouse("2026-12-01T10:00:00.000Z", "2026-12-01T10:30:00.000Z"), OPEN] })
+    const window = { startDate: new Date("2026-12-10T00:00:00.000Z"), endDate: new Date("2026-12-11T00:00:00.000Z") }
+
+    expect(propertyMatchesCriteria(two, criteria(window))).toBe(true)
+  })
+
+  it("drops a property when a window falls between its open houses", () => {
+    const two = property({ openHouses: [openHouse("2026-12-01T10:00:00.000Z", "2026-12-01T10:30:00.000Z"), OPEN] })
+    const window = { startDate: new Date("2026-12-05T00:00:00.000Z"), endDate: new Date("2026-12-06T00:00:00.000Z") }
+
+    expect(propertyMatchesCriteria(two, criteria(window))).toBe(false)
+  })
+})
