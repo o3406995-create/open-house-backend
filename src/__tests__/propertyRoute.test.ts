@@ -1,4 +1,4 @@
-import { describe, it, expect, jest, beforeAll, afterAll, beforeEach } from "@jest/globals"
+import { describe, it, expect, jest, beforeAll, afterAll, beforeEach, afterEach } from "@jest/globals"
 import express, { type Express } from "express"
 import cookieParser from "cookie-parser"
 import jwt from "jsonwebtoken"
@@ -15,6 +15,14 @@ import {
 import { ERROR_BODY_FIELD, ERROR_BODY_NOT_OBJECT } from "../constants/errors.js"
 import { mockProperties } from "../mock-data/propertyMockData.js"
 import type { PropertyDetailDTO } from "../types/property.js"
+import { AppError } from "../lib/AppError.js"
+import { ERROR_INTERNAL } from "../constants/errors.js"
+import {
+  DOMAIN_ERROR_BAD_RESPONSE,
+  DOMAIN_ERROR_RATE_LIMITED,
+  DOMAIN_ERROR_TIMEOUT,
+  DOMAIN_ERROR_UNREACHABLE,
+} from "../constants/domainApi.js"
 
 // The real routes, controller, validators, service and mock data, all the way from the request to the answer. Only the login lookup
 // and the recording of open houses (which need the database) are fakes. What is checked is what a caller of the API gets: the shape of
@@ -259,5 +267,52 @@ describe("GET /api/properties/:externalId", () => {
     expect(res.status).toBe(400)
     expect(res.body.message).toBe(VALIDATION_ERROR_MESSAGE)
     expect(res.body.errors.externalId).toContain(PROPERTY_ERROR_INVALID_ID)
+  })
+})
+
+// The service is made to fail, as the data source does when it is wrong, slow or out of reach: what a caller gets is the status and the
+// message of the failure, and for a failure that was not expected, a plain 500 that says nothing of it.
+describe("the property routes when the data source fails", () => {
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  const FAILURES: [string, string, number][] = [
+    ["cannot be reached", DOMAIN_ERROR_UNREACHABLE, 502],
+    ["is too slow", DOMAIN_ERROR_TIMEOUT, 504],
+    ["is rate limited", DOMAIN_ERROR_RATE_LIMITED, 503],
+    ["sends an answer that cannot be read", DOMAIN_ERROR_BAD_RESPONSE, 502],
+  ]
+
+  it.each(FAILURES)("search: answers the status and the message when the data source %s", async (_label, message, status) => {
+    const { propertyService } = await import("../services/property.service.js")
+    jest.spyOn(propertyService, "search").mockRejectedValue(new AppError(message, status))
+
+    const res = await search()
+
+    expect(res.status).toBe(status)
+    expect(res.body).toEqual({ message })
+  })
+
+  it.each(FAILURES)("details: answers the status and the message when the data source %s", async (_label, message, status) => {
+    const { propertyService } = await import("../services/property.service.js")
+    jest.spyOn(propertyService, "getById").mockRejectedValue(new AppError(message, status))
+
+    const res = await detail("mock-1")
+
+    expect(res.status).toBe(status)
+    expect(res.body).toEqual({ message })
+  })
+
+  it.each(["search", "getById"] as const)("%s: answers a plain 500 and tells nothing of a failure that was not expected", async (method) => {
+    const { propertyService } = await import("../services/property.service.js")
+    jest.spyOn(console, "error").mockImplementation(() => undefined)
+    jest.spyOn(propertyService, method).mockRejectedValue(new Error("secret detail: connection string x"))
+
+    const res = method === "search" ? await search() : await detail("mock-1")
+
+    expect(res.status).toBe(500)
+    expect(res.body).toEqual({ message: ERROR_INTERNAL })
+    expect(JSON.stringify(res.body)).not.toContain("secret")
   })
 })
