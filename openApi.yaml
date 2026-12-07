@@ -1257,9 +1257,11 @@ paths:
                 startDate:
                   type: string
                   format: date-time
+                  description: Start of the window for open houses. A property is returned when it has an open house, not cancelled, that overlaps the window from startDate to endDate. Both ends are included and either may be given alone. A date without a time is read as midnight UTC.
                 endDate:
                   type: string
                   format: date-time
+                  description: End of the window for open houses. See startDate.
                 minBedrooms:
                   type: integer
                   minimum: 0
@@ -1285,6 +1287,7 @@ paths:
                   example: House
                 auctionOnly:
                   type: boolean
+                  description: When true, only properties whose display price mentions auction are returned. When false or left out, auctions are not singled out.
       responses:
         "200":
           description: Matching properties
