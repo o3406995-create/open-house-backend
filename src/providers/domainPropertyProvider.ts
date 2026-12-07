@@ -2,6 +2,7 @@ import type { PropertyDataProvider } from "./propertyDataProvider.js"
 import type { PropertyDetailDTO, PropertySearchCriteria, PropertySummaryDTO } from "../types/property.js"
 import { mapSearchResultToDTO, mapDetailToDTO } from "../mappers/domainPropertyMapper.js"
 import { AppError } from "../lib/AppError.js"
+import { isAuctionListing } from "../helper/isAuctionListing.js"
 import {
   DEFAULT_DOMAIN_API_BASE_URL,
   DEFAULT_DOMAIN_AUTH_URL,
@@ -167,6 +168,8 @@ export const domainPropertyProvider: PropertyDataProvider = {
     return results
       .filter((item) => item.type === "PropertyListing" && item.listing)
       .map((item) => mapSearchResultToDTO(item as Parameters<typeof mapSearchResultToDTO>[0]))
+      // The search of Domain has no auction filter that is used here, so the auctions are picked out of what comes back
+      .filter((property) => !criteria.auctionOnly || isAuctionListing(property.displayPrice))
   },
 
   getById: async (externalId: string): Promise<PropertyDetailDTO | null> => {

@@ -223,3 +223,26 @@ describe("propertyMatchesCriteria: the dates", () => {
     expect(propertyMatchesCriteria(two, criteria(window))).toBe(false)
   })
 })
+
+describe("propertyMatchesCriteria: auction only", () => {
+  it.each(["Auction", "AUCTION - Guide $900,000"])("keeps a listing that shows %j when only auctions are asked for", (displayPrice) => {
+    expect(propertyMatchesCriteria(property({ displayPrice }), criteria({ auctionOnly: true }))).toBe(true)
+  })
+
+  it.each(["$650,000", "Price withheld"])("drops a listing that shows %j when only auctions are asked for", (displayPrice) => {
+    expect(propertyMatchesCriteria(property({ displayPrice }), criteria({ auctionOnly: true }))).toBe(false)
+  })
+
+  it.each([
+    ["false", { auctionOnly: false }],
+    ["not given", {}],
+  ])("keeps a listing that is not for auction when auctionOnly is %s", (_label, extra) => {
+    expect(propertyMatchesCriteria(property({ displayPrice: "$650,000" }), criteria(extra))).toBe(true)
+  })
+
+  it("applies to the other criteria as well: an auction that is too far is dropped", () => {
+    const far = property({ displayPrice: "Auction", latitude: CENTRE.latitude + 0.1 })
+
+    expect(propertyMatchesCriteria(far, criteria({ auctionOnly: true }))).toBe(false)
+  })
+})

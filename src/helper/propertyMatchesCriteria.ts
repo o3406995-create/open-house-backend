@@ -1,5 +1,6 @@
 import type { PropertyDetailDTO, PropertySearchCriteria } from "../types/property.js"
 import { distanceInMeters } from "./distance.js"
+import { isAuctionListing } from "./isAuctionListing.js"
 
 export function propertyMatchesCriteria(
   property: PropertyDetailDTO,
@@ -47,6 +48,11 @@ export function propertyMatchesCriteria(
     criteria.propertyType &&
     property.propertyType.toLowerCase() !== criteria.propertyType.toLowerCase()
   ) {
+    return false
+  }
+
+  // Auction only: keep the listings that show an auction as their price.
+  if (criteria.auctionOnly === true && !isAuctionListing(property.displayPrice)) {
     return false
   }
 
