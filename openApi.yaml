@@ -1257,7 +1257,7 @@ paths:
                 startDate:
                   type: string
                   format: date-time
-                  description: Start of the window for open houses. A property is returned when it has an open house, not cancelled, that overlaps the window from startDate to endDate. Both ends are included and either may be given alone. A date without a time is read as midnight UTC.
+                  description: Start of the window for open houses. A property is returned when it has an open house, not cancelled, that overlaps the window from startDate to endDate. Both ends are included and either may be given alone (for the Domain source the dates go to Domain as inspection times, and Domain applies them). A date without a time is read as midnight UTC.
                 endDate:
                   type: string
                   format: date-time
@@ -1287,7 +1287,7 @@ paths:
                   example: House
                 auctionOnly:
                   type: boolean
-                  description: When true, only properties whose display price mentions auction are returned. When false or left out, auctions are not singled out.
+                  description: When true, only properties whose display price mentions auction are returned. When false or left out, auctions are not singled out. For the Domain source the filter is applied to the page of results that Domain returns (at most 100 listings).
       responses:
         "200":
           description: Matching properties
