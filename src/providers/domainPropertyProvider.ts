@@ -2,6 +2,7 @@ import type { PropertyDataProvider } from "./propertyDataProvider.js"
 import type { PropertyDetailDTO, PropertySearchCriteria, PropertySummaryDTO } from "../types/property.js"
 import { mapSearchResultToDTO, mapDetailToDTO } from "../mappers/domainPropertyMapper.js"
 import { AppError } from "../lib/AppError.js"
+import { isAuctionListing } from "../helper/isAuctionListing.js"
 import {
   DEFAULT_DOMAIN_API_BASE_URL,
   DEFAULT_DOMAIN_AUTH_URL,
@@ -12,6 +13,7 @@ import {
   DOMAIN_ERROR_REQUEST_FAILED,
   DOMAIN_ERROR_TIMEOUT,
   DOMAIN_ERROR_UNREACHABLE,
+  DOMAIN_MAX_PAGE_SIZE,
   DOMAIN_REQUEST_TIMEOUT_MS,
   DOMAIN_TIMEOUT_ERROR_NAMES,
 } from "../constants/domainApi.js"
@@ -130,6 +132,7 @@ async function domainFetch(path: string, init?: RequestInit, allowNotFound = fal
 function buildSearchBody(criteria: PropertySearchCriteria) {
   return {
     listingType: "Sale",
+    ...(criteria.auctionOnly ? { pageSize: DOMAIN_MAX_PAGE_SIZE } : {}),
     minBedrooms: criteria.minBedrooms,
     maxBedrooms: criteria.maxBedrooms,
     minBathrooms: criteria.minBathrooms,
@@ -167,6 +170,9 @@ export const domainPropertyProvider: PropertyDataProvider = {
     return results
       .filter((item) => item.type === "PropertyListing" && item.listing)
       .map((item) => mapSearchResultToDTO(item as Parameters<typeof mapSearchResultToDTO>[0]))
+      // The search of Domain has no auction filter that is used here, so the auctions are picked out of what comes back. That is one page
+      // (the largest is asked for, see buildSearchBody), so an area with more listings than that can still lose some auctions.
+      .filter((property) => !criteria.auctionOnly || isAuctionListing(property.displayPrice))
   },
 
   getById: async (externalId: string): Promise<PropertyDetailDTO | null> => {

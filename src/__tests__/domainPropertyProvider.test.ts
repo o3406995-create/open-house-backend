@@ -354,3 +354,92 @@ describe("domainPropertyProvider: the token expires", () => {
     expect(tokenCalls()).toHaveLength(2)
   })
 })
+
+const LISTING_WITH_PRICE = (id: number, displayPrice: string) => {
+  const base = LISTING(id)
+  return { ...base, listing: { ...base.listing, priceDetails: { displayPrice } } }
+}
+
+describe("domainPropertyProvider.search: the dates", () => {
+  it("sends the start date and the end date as the times of the inspections", async () => {
+    domainSays()
+    const provider = await load()
+
+    await provider.search({
+      ...CRITERIA,
+      startDate: new Date("2026-12-10T00:00:00.000Z"),
+      endDate: new Date("2026-12-11T00:00:00.000Z"),
+    })
+
+    const sent = JSON.parse(String(calls[1]?.init?.body))
+    expect(sent.inspectionFrom).toBe("2026-12-10T00:00:00.000Z")
+    expect(sent.inspectionTo).toBe("2026-12-11T00:00:00.000Z")
+  })
+
+  it("sends no times when no date is asked for", async () => {
+    domainSays()
+    const provider = await load()
+
+    await provider.search(CRITERIA)
+
+    const sent = JSON.parse(String(calls[1]?.init?.body))
+    expect(sent).not.toHaveProperty("inspectionFrom")
+    expect(sent).not.toHaveProperty("inspectionTo")
+  })
+})
+
+describe("domainPropertyProvider.search: auction only", () => {
+  const answer = () =>
+    json([
+      LISTING_WITH_PRICE(1, "Auction"),
+      LISTING_WITH_PRICE(2, "$650,000"),
+      LISTING_WITH_PRICE(3, "AUCTION - Guide $900,000"),
+      LISTING(4),
+    ])
+
+  it("keeps the auctions and drops the rest when only auctions are asked for", async () => {
+    domainSays({ api: answer })
+    const provider = await load()
+
+    const result = await provider.search({ ...CRITERIA, auctionOnly: true })
+
+    expect(result.map((property) => property.externalId)).toEqual(["1", "3"])
+  })
+
+  it.each([
+    ["false", { auctionOnly: false }],
+    ["not given", {}],
+  ])("keeps every listing when auctionOnly is %s", async (_label, extra) => {
+    domainSays({ api: answer })
+    const provider = await load()
+
+    const result = await provider.search({ ...CRITERIA, ...extra })
+
+    expect(result.map((property) => property.externalId)).toEqual(["1", "2", "3", "4"])
+  })
+})
+
+describe("domainPropertyProvider.search: the size of the page", () => {
+  const sentBody = () => JSON.parse(String(calls[1]?.init?.body))
+
+  it("asks for the largest page (100) when only auctions are asked for, so that the filter has as much as possible to pick from", async () => {
+    domainSays()
+    const provider = await load()
+
+    await provider.search({ ...CRITERIA, auctionOnly: true })
+
+    expect(sentBody().pageSize).toBe(100)
+  })
+
+  it.each([
+    ["false", { auctionOnly: false }],
+    ["not given", {}],
+  ])("leaves the size of the page to Domain when auctionOnly is %s", async (_label, extra) => {
+    domainSays()
+    const provider = await load()
+
+    await provider.search({ ...CRITERIA, ...extra })
+
+    expect(sentBody()).not.toHaveProperty("pageSize")
+  })
+})

@@ -1,5 +1,6 @@
 import type { PropertyDetailDTO, PropertySearchCriteria } from "../types/property.js"
 import { distanceInMeters } from "./distance.js"
+import { isAuctionListing } from "./isAuctionListing.js"
 
 export function propertyMatchesCriteria(
   property: PropertyDetailDTO,
@@ -48,6 +49,25 @@ export function propertyMatchesCriteria(
     property.propertyType.toLowerCase() !== criteria.propertyType.toLowerCase()
   ) {
     return false
+  }
+
+  // Auction only: keep the listings that show an auction as their price.
+  if (criteria.auctionOnly === true && !isAuctionListing(property.displayPrice)) {
+    return false
+  }
+
+  // The dates are about the open houses: keep a property that has one (not cancelled) that overlaps the window.
+  // Both ends are inclusive, and one end alone is enough. Domain gets the same dates as inspectionFrom / inspectionTo.
+  if (criteria.startDate !== undefined || criteria.endDate !== undefined) {
+    const hasOpenHouseInWindow = property.openHouses.some(
+      (openHouse) =>
+        openHouse.status !== "CANCELLED" &&
+        (criteria.startDate === undefined || openHouse.endDatetime >= criteria.startDate) &&
+        (criteria.endDate === undefined || openHouse.startDatetime <= criteria.endDate),
+    )
+    if (!hasOpenHouseInWindow) {
+      return false
+    }
   }
 
   return true
