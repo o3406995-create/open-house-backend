@@ -5,8 +5,8 @@ export const DEFAULT_DOMAIN_API_BASE_URL = "https://api.domain.com.au/v1"
 // the request of the visitor open for ever.
 export const DOMAIN_REQUEST_TIMEOUT_MS = 10_000
 
-// The largest page that Domain gives for a search (the default is 20). It is asked for when the results are filtered here afterwards,
-// so that the filter has as much as possible to pick from.
+// The largest page that Domain gives for a search (the default is 20). Every search asks for it, so that a search shows as many
+// listings as Domain gives at once, and so that the auction filter (applied here afterwards) has as much as possible to pick from.
 export const DOMAIN_MAX_PAGE_SIZE = 100
 
 // The names that a request that was given up carries (the timeout of the request, or an abort)

@@ -422,24 +422,25 @@ describe("domainPropertyProvider.search: auction only", () => {
 describe("domainPropertyProvider.search: the size of the page", () => {
   const sentBody = () => JSON.parse(String(calls[1]?.init?.body))
 
-  it("asks for the largest page (100) when only auctions are asked for, so that the filter has as much as possible to pick from", async () => {
+  it("asks for the largest page (100) in a search with no auction filter", async () => {
     domainSays()
     const provider = await load()
 
-    await provider.search({ ...CRITERIA, auctionOnly: true })
+    await provider.search(CRITERIA)
 
     expect(sentBody().pageSize).toBe(100)
   })
 
   it.each([
+    ["true", { auctionOnly: true }],
     ["false", { auctionOnly: false }],
     ["not given", {}],
-  ])("leaves the size of the page to Domain when auctionOnly is %s", async (_label, extra) => {
+  ])("asks for the largest page (100) when auctionOnly is %s", async (_label, extra) => {
     domainSays()
     const provider = await load()
 
     await provider.search({ ...CRITERIA, ...extra })
 
-    expect(sentBody()).not.toHaveProperty("pageSize")
+    expect(sentBody().pageSize).toBe(100)
   })
 })

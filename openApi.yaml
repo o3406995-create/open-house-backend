@@ -1287,7 +1287,7 @@ paths:
                   example: House
                 auctionOnly:
                   type: boolean
-                  description: When true, only properties whose display price mentions auction are returned. When false or left out, auctions are not singled out. For the Domain source the filter is applied to the page of results that Domain returns (at most 100 listings).
+                  description: When true, only properties whose display price mentions auction are returned. When false or left out, auctions are not singled out. For the Domain source the filter is applied to the page of results that Domain returns (at most 100 listings, which is also the most that a Domain search returns).
       responses:
         "200":
           description: Matching properties
