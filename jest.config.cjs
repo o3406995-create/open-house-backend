@@ -2,6 +2,8 @@
 module.exports = {
   testEnvironment: "node",
   testMatch: ["<rootDir>/src/**/*.test.ts"],
+  // The integration tests need a database: "npm run test:integration" runs them (jest.integration.config.cjs)
+  testPathIgnorePatterns: ["/node_modules/", "<rootDir>/src/__integration__/"],
   transform: {
     "^.+\\.ts$": [
       "@swc/jest",
