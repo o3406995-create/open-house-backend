@@ -14,6 +14,7 @@
     "seed:admin:sit": "tsx --env-file=env/sit.env src/scripts/seedAdmin.ts",
     "seed:admin:uat": "tsx --env-file=env/uat.env src/scripts/seedAdmin.ts",
     "test": "jest",
+    "test:integration": "tsx src/__integration__/prepare.ts && jest --config jest.integration.config.cjs --runInBand",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage"
   },
