@@ -39,7 +39,9 @@ import { USER_ERROR_ADMIN_PROTECTED, USER_ERROR_NOT_FOUND } from "../constants/u
 // the answer: the login and role checks, validators, controllers, services, mappers and helpers. Only the database is a fake: the
 // repositories are replaced by a small store in memory that keeps the rules of the database that matter here (an e-mail belongs to
 // one account, also to a deleted one; an admin is never written or deleted; a deleted account stays in the tables; an agent
-// account has one profile). The clock is fixed. The queries themselves are tested in the repository tests. The modules are loaded
+// account has one profile). The clock is fixed. The queries themselves are tested in the repository tests, with their conditions (for
+// example user.repository.test.ts pins "never an admin" and "only marks the row" for the delete). Whether a statement is atomic in
+// the real database is not tested here: two requests at once only show how the services cope with the second answer. The modules are loaded
 // AFTER the fakes are registered (see savedProperty.service.test.ts for why).
 //
 // The fake rows carry more than the real queries select (the hash of the password, for one): what is built field by field by a mapper
@@ -1499,7 +1501,7 @@ describe("deleting an agent", () => {
     expect(snapshot()).toBe(before)
   })
 
-  it("deletes one agent when the same agent is deleted twice at once: 204 and 404", async () => {
+  it("deletes one agent when the same agent is deleted twice at once: 204 and 404 (the services cope with it; the database statement is not tested here)", async () => {
     const results = await Promise.all([del("/api/admin/agents/1"), del("/api/admin/agents/1")])
 
     expect(results.map((res) => res.status).sort()).toEqual([204, 404])
@@ -1574,7 +1576,7 @@ describe("deleting an account", () => {
     expect((await get("/api/admin/accounts")).status).toBe(200)
   })
 
-  it("deletes one account when the same account is deleted twice at once: 204 and 404", async () => {
+  it("deletes one account when the same account is deleted twice at once: 204 and 404 (the services cope with it; the database statement is not tested here)", async () => {
     const results = await Promise.all([del(`/api/admin/accounts/${ALICE}`), del(`/api/admin/accounts/${ALICE}`)])
 
     expect(results.map((res) => res.status).sort()).toEqual([204, 404])
