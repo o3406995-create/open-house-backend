@@ -325,6 +325,8 @@ afterEach(() => {
   jest.useRealTimers()
 })
 
+// The token always says AGENT. The role that counts comes from the account lookup (ACCOUNTS), so the 403 tests for a USER and an
+// ADMIN also prove that a token which claims AGENT is not trusted.
 const as = (userId: number) => `${AUTH_COOKIE_NAME}=${jwt.sign({ sub: String(userId), role: "AGENT" }, SECRET)}`
 
 const track = (userId: number, externalId: string) =>
@@ -334,6 +336,18 @@ const untrack = (userId: number, id: number | string) =>
   request(app).delete(`/api/agent/my-properties/${id}`).set("Cookie", as(userId))
 const analyticsOf = (userId: number, id: number | string, query = "") =>
   request(app).get(`/api/agent/my-properties/${id}/analytics${query}`).set("Cookie", as(userId))
+
+// The id of a row that must exist. A missing row stops the test here, instead of sending id 0 and failing with an unrelated 400.
+const trackedIdOf = (index = 0) => {
+  const row = tracked[index]
+  if (!row) throw new Error("No tracked row in the store: track a property first")
+  return row.tracked_id
+}
+const propertyIdOfTracked = (index = 0) => {
+  const row = tracked[index]
+  if (!row) throw new Error("No tracked row in the store: track a property first")
+  return row.property_id
+}
 
 // The figures of one property, planted straight in the store. The dates are chosen so that every period gets a different set:
 //   saves    2026-12-01, 2026-10-15, 2026-07-01, 2026-01-10, 2025-06-01   (five users: 101 to 105)
@@ -426,6 +440,7 @@ const SUMMARY_KEYS = [
   "suburb",
   "thumbnailUrl",
 ].sort()
+// Deliberately broad. A new field of an answer that matches it must be added to the allowed key lists on purpose, with a reason.
 const PERSONAL_KEY = /user|email|name|note|content|remark|agent|password|token|phone/i
 
 interface Route {
@@ -635,7 +650,7 @@ describe("the watchlist", () => {
     saved.push({
       saved_property_id: nextNumber(),
       user_id: 106,
-      property_id: tracked[0]?.property_id ?? 0,
+      property_id: propertyIdOfTracked(),
       saved_at: new Date("2026-12-02T03:00:00.000Z"),
       user: { email: `user106.${PRIVATE_EMAIL}`, name: `${PRIVATE_NAME} 106` },
     })
@@ -778,11 +793,11 @@ describe("analytics: the figures of a period", () => {
   })
 
   it.each(PERIODS)("shows the figures of the last $period", async ({ period, from, saves, interest, history, granularity }) => {
-    const res = await analyticsOf(CAROL, tracked[0]?.tracked_id ?? 0, `?period=${period}`)
+    const res = await analyticsOf(CAROL, trackedIdOf(), `?period=${period}`)
 
     expect(res.status).toBe(200)
     expect(res.body).toMatchObject({
-      trackedId: tracked[0]?.tracked_id,
+      trackedId: trackedIdOf(),
       period,
       from,
       to: NOW.toISOString(),
@@ -796,14 +811,14 @@ describe("analytics: the figures of a period", () => {
 
   it("counts a user once, however many open houses the user added (user 101 added two)", async () => {
     // Three entries in the last three months, by two users
-    const res = await analyticsOf(CAROL, tracked[0]?.tracked_id ?? 0, "?period=3m")
+    const res = await analyticsOf(CAROL, trackedIdOf(), "?period=3m")
 
     expect(entries.filter((entry) => entry.created_at.getTime() >= new Date("2026-09-09T05:00:00.000Z").getTime())).toHaveLength(3)
     expect(res.body.openHouseInterest.inPeriod).toBe(2)
   })
 
   it("keeps a save or an entry from before the period out of the period but in the all time figure", async () => {
-    const year = await analyticsOf(CAROL, tracked[0]?.tracked_id ?? 0, "?period=1y")
+    const year = await analyticsOf(CAROL, trackedIdOf(), "?period=1y")
 
     // The save of June 2025 and the entry of March 2025 are older than a year
     expect(year.body.saves).toEqual({ inPeriod: 4, allTime: 5 })
@@ -811,8 +826,8 @@ describe("analytics: the figures of a period", () => {
   })
 
   it("uses the last six months when no period is asked for", async () => {
-    const withNone = await analyticsOf(CAROL, tracked[0]?.tracked_id ?? 0)
-    const explicit = await analyticsOf(CAROL, tracked[0]?.tracked_id ?? 0, "?period=6m")
+    const withNone = await analyticsOf(CAROL, trackedIdOf())
+    const explicit = await analyticsOf(CAROL, trackedIdOf(), "?period=6m")
 
     expect(withNone.status).toBe(200)
     expect(withNone.body).toEqual(explicit.body)
@@ -820,7 +835,7 @@ describe("analytics: the figures of a period", () => {
   })
 
   it.each(PERIODS)("shows the open houses to come and the ones that finished in $period, each with the users who added it", async ({ period, history }) => {
-    const res = await analyticsOf(CAROL, tracked[0]?.tracked_id ?? 0, `?period=${period}`)
+    const res = await analyticsOf(CAROL, trackedIdOf(), `?period=${period}`)
     const counts: Record<string, number> = { A: 2, B: 1, D: 1 }
 
     expect(res.body.upcoming).toEqual([
@@ -836,7 +851,7 @@ describe("analytics: the figures of a period", () => {
   })
 
   it("leaves a cancelled open house out of the open houses to come, and shows no open house that has no id at the data source", async () => {
-    const propertyId = tracked[0]?.property_id ?? 0
+    const propertyId = propertyIdOfTracked()
     openHouses.push(
       {
         openhouse_id: nextNumber(),
@@ -858,7 +873,7 @@ describe("analytics: the figures of a period", () => {
       },
     )
 
-    const res = await analyticsOf(CAROL, tracked[0]?.tracked_id ?? 0, "?period=3m")
+    const res = await analyticsOf(CAROL, trackedIdOf(), "?period=3m")
 
     expect(ids(res.body.upcoming)).toEqual(["mock-1-C"])
   })
@@ -880,7 +895,7 @@ describe("analytics: the figures of a period", () => {
   it("is read from the database: the data source is not asked", async () => {
     mockGetById.mockClear()
 
-    await analyticsOf(CAROL, tracked[0]?.tracked_id ?? 0)
+    await analyticsOf(CAROL, trackedIdOf())
 
     expect(mockGetById).not.toHaveBeenCalled()
   })
@@ -893,7 +908,7 @@ describe("analytics: the trend of a period", () => {
   })
 
   it.each(PERIODS)("adds up to the figures of $period: every save of the period is in exactly one bucket", async ({ period, saves, interest, granularity }) => {
-    const res = await analyticsOf(CAROL, tracked[0]?.tracked_id ?? 0, `?period=${period}`)
+    const res = await analyticsOf(CAROL, trackedIdOf(), `?period=${period}`)
     const buckets: { start: string; partial: boolean; saves: number; openHouseInterest: number }[] = res.body.trend.buckets
 
     expect(res.body.trend.granularity).toBe(granularity)
@@ -904,7 +919,7 @@ describe("analytics: the trend of a period", () => {
   })
 
   it.each(PERIODS)("has buckets in order, the last one still going on, in $period", async ({ period, from, granularity }) => {
-    const res = await analyticsOf(CAROL, tracked[0]?.tracked_id ?? 0, `?period=${period}`)
+    const res = await analyticsOf(CAROL, trackedIdOf(), `?period=${period}`)
     const buckets: { start: string; partial: boolean }[] = res.body.trend.buckets
     const starts = buckets.map((bucket) => new Date(bucket.start).getTime())
 
@@ -913,7 +928,7 @@ describe("analytics: the trend of a period", () => {
     expect(starts[0]).toBeLessThanOrEqual(new Date(from).getTime())
     expect(starts[starts.length - 1]).toBeLessThanOrEqual(NOW.getTime())
     expect(buckets[buckets.length - 1]?.partial).toBe(true)
-    // Between 13 and 27 points, as the chart is drawn
+    // About 13 to 28 points for weeks and 12 to 13 for months, as the chart is drawn
     expect(buckets.length).toBeGreaterThanOrEqual(granularity === "week" ? 13 : 12)
     expect(buckets.length).toBeLessThanOrEqual(granularity === "week" ? 28 : 13)
   })
@@ -993,7 +1008,7 @@ describe("analytics: whose figures an agent can see", () => {
     plantActivity("mock-1")
     saved = saved.filter((item) => item.user_id !== 101)
 
-    const res = await analyticsOf(CAROL, tracked[0]?.tracked_id ?? 0, "?period=3m")
+    const res = await analyticsOf(CAROL, trackedIdOf(), "?period=3m")
 
     expect(res.body.saves).toEqual({ inPeriod: 1, allTime: 4 })
   })
@@ -1006,7 +1021,7 @@ describe("analytics: privacy", () => {
   })
 
   it.each(PERIODS)("answers with the agreed fields and no others, in $period", async ({ period }) => {
-    const res = await analyticsOf(CAROL, tracked[0]?.tracked_id ?? 0, `?period=${period}`)
+    const res = await analyticsOf(CAROL, trackedIdOf(), `?period=${period}`)
 
     expect(res.status).toBe(200)
     expect(sorted(res.body)).toEqual(
@@ -1025,7 +1040,7 @@ describe("analytics: privacy", () => {
   })
 
   it.each(PERIODS)("lets nothing about a person leave, however much the queries bring back, in $period", async ({ period }) => {
-    const res = await analyticsOf(CAROL, tracked[0]?.tracked_id ?? 0, `?period=${period}`)
+    const res = await analyticsOf(CAROL, trackedIdOf(), `?period=${period}`)
     const { keys, texts } = walk(res.body)
     const everything = JSON.stringify(res.body)
 
@@ -1037,7 +1052,7 @@ describe("analytics: privacy", () => {
   })
 
   it("gives numbers only for the figures: no list of users, only how many", async () => {
-    const res = await analyticsOf(CAROL, tracked[0]?.tracked_id ?? 0, "?period=1y")
+    const res = await analyticsOf(CAROL, trackedIdOf(), "?period=1y")
 
     for (const figure of [res.body.saves, res.body.openHouseInterest]) {
       expect(typeof figure.inPeriod).toBe("number")
@@ -1051,7 +1066,7 @@ describe("analytics: privacy", () => {
   })
 
   it("says in the answer itself that it is the activity of the platform and not the demand of the market", async () => {
-    const res = await analyticsOf(CAROL, tracked[0]?.tracked_id ?? 0)
+    const res = await analyticsOf(CAROL, trackedIdOf())
 
     expect(res.body.basis).toBe(ANALYTICS_BASIS)
     expect(res.body.basis).toContain("not total market demand")
@@ -1080,8 +1095,8 @@ describe("analytics: privacy", () => {
   })
 
   it("tells nothing about other agents or users in an error: the answer is only a message", async () => {
-    const another = await analyticsOf(DAN, tracked[0]?.tracked_id ?? 0)
-    const removed = await untrack(DAN, tracked[0]?.tracked_id ?? 0)
+    const another = await analyticsOf(DAN, trackedIdOf())
+    const removed = await untrack(DAN, trackedIdOf())
 
     expect(sorted(another.body)).toEqual(["message"])
     expect(sorted(removed.body)).toEqual(["message"])
