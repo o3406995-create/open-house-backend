@@ -7,3 +7,5 @@ process.env.DATABASE_URL = resolveTestDatabaseUrl()
 process.env.PROPERTY_DATA_SOURCE = "mock"
 // Never a real secret
 process.env.JWT_SECRET = "integration-test-secret"
+// The application logs an info line for every listing it reads; it hides real failures in the output (console.error stays)
+console.info = () => {}

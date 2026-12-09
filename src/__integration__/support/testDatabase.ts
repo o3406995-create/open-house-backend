@@ -8,7 +8,7 @@ import dotenv from "dotenv"
 //   1. the server is on this computer (or in a container that the runner started: localhost)
 //   2. the name of the database ends with "_test"
 export const TEST_DATABASE_SUFFIX = "_test"
-export const LOCAL_DATABASE_HOSTS = ["localhost", "127.0.0.1", "[::1]", "::1"]
+export const LOCAL_DATABASE_HOSTS = ["localhost", "127.0.0.1", "[::1]"]
 
 export function databaseNameOf(url: string): string {
   return new URL(url).pathname.replace(/^\//, "")
