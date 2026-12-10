@@ -48,7 +48,7 @@ Never commit real values. `.env.example` has local defaults and placeholders onl
 
 ## Demo data for development
 
-`npm run seed:dev` fills your local database with demo data, so every screen has something to show. It reads `env/local.env` and **refuses to run** unless `DATABASE_URL` points at `localhost`, `127.0.0.1` or `[::1]` and `NODE_ENV` is not `production`. It can be run again and again: it only fills what is missing and puts changed demo rows back. `npm run seed:dev -- --reset` removes the demo accounts and everything that hangs on them (real accounts are not touched); run it without the flag to fill again. The dates move with the day you run it.
+`npm run seed:dev` fills your local database with demo data, so every screen has something to show. It reads `env/local.env` and **refuses to run** unless `DATABASE_URL` points at `localhost`, `127.0.0.1` or `[::1]` and `NODE_ENV` is not `production`. Only the host name is checked, so do not point `localhost` at a tunnel to a hosted database. It can be run again and again: it only fills what is missing and puts changed demo rows back. `npm run seed:dev -- --reset` removes the demo accounts and everything that hangs on them (real accounts are not touched); run it without the flag to fill again. The dates move with the day you run it.
 
 All demo accounts use the password `DemoPassword123!`:
 

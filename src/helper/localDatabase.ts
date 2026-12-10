@@ -9,6 +9,7 @@ export const LOCAL_DATABASE_ERROR_REMOTE =
 export const LOCAL_DATABASE_ERROR_PRODUCTION = "The demo data is never written when NODE_ENV is production."
 
 // Throws when the demo data must not be written to this database. The messages never contain the address, which holds the password.
+// Only the host name is looked at: a tunnel on this computer that leads to a hosted database looks local and passes.
 export function assertLocalDatabase(databaseUrl: string | undefined, nodeEnv?: string): void {
   if (nodeEnv === "production") throw new Error(LOCAL_DATABASE_ERROR_PRODUCTION)
   if (!databaseUrl) throw new Error(LOCAL_DATABASE_ERROR_MISSING)
