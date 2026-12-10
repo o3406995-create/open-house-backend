@@ -1,6 +1,6 @@
 # Open House backend
 
-REST API for the Open House app: searching property listings, saving properties, planning visits to open houses (My Open Houses) and keeping private notes. Node.js, Express and TypeScript, with Prisma on MySQL (TiDB Cloud when hosted). The frontend is a separate repository.
+REST API for the Open House app: searching property listings, saving properties, planning visits to open houses (My Open Houses), keeping private notes and getting notifications and reminders, plus agent profiles with a public directory, tracked properties with analytics, and admin tools for agents and accounts. Node.js, Express and TypeScript, with Prisma on MySQL (TiDB Cloud when hosted). The frontend is a separate repository.
 
 ## Running it locally
 
@@ -23,6 +23,7 @@ The interactive API documentation is at `http://localhost:3000/api-docs`; the st
 | `npm run seed:admin` (and `:dev`, `:sit`, `:uat`) | Creates the first admin account in the matching environment |
 | `npm run seed:dev` (add `-- --reset` to remove it) | Fills the local database with demo accounts, agents, saves, open houses and notifications. Local MySQL only |
 | `npm test`, `npm run test:watch`, `npm run test:coverage` | Jest |
+| `npm run test:integration` | Runs the integration tests against a local MySQL test database (see "Tests and checks") |
 
 ## Environment variables
 
@@ -83,8 +84,10 @@ Both providers return the same shapes, so nothing else depends on the choice. A 
     prisma/              schema.prisma and the migrations
     openApi.yaml         static API description
     env/                 env/local.env is yours and never committed; dev.env, sit.env and uat.env hold placeholders only
+    .github/workflows/   CI (type check, tests, integration tests) and the hourly job that writes the reminders
     src/
-      server.ts          app setup and the mounted routes
+      server.ts          starts the server (listens on PORT)
+      app.ts             builds the app: middleware and the mounted routes (the tests use this one)
       routes/            paths, middleware, Swagger comments
       controllers/       read and check the request, choose the status code
       validators/        zod schemas
@@ -92,14 +95,15 @@ Both providers return the same shapes, so nothing else depends on the choice. A 
       repositories/      the only place that talks to Prisma
       mappers/           database rows and provider data to response shapes
       providers/         the mock and Domain listing sources
-      mock-data/         sample listings
-      middleware/        login check, role checks, error handler
+      mock-data/         sample listings and the demo data of seed:dev
+      middleware/        login check, role checks, job secret, error handler
       helper/ lib/       small helpers; Prisma client, env loading, errors, Swagger
       constants/         every literal value the code uses
       types/             shared types
-      scripts/           seedAdmin
+      scripts/           seedAdmin, seedDev
       generated/         the Prisma client (generated, not committed)
-      __tests__/         Jest tests
+      __tests__/         Jest unit tests
+      __integration__/   Jest tests against a real MySQL test database
 
 ## API groups
 
@@ -108,16 +112,20 @@ Everything is under `/api`. The login token is an HttpOnly cookie named `token`.
 | Group | Path | Who can use it | Routes |
 |---|---|---|---|
 | Authentication | `/api/auth` | anyone | `POST /register`, `POST /login`, `POST /logout` |
-| Current user | `/api/users` | logged in | `GET /me` |
+| Current user | `/api/users` | logged in | `GET /me`, `PUT /me/time-zone` |
 | Properties | `/api/properties` | logged in | `POST /search`, `GET /:externalId` |
 | Saved properties | `/api/saved-properties` | USER | `POST /`, `GET /` (`page`, `pageSize` up to 50), `DELETE /:savedPropertyId` |
 | My Open Houses | `/api/my-open-houses` | USER | `POST /`, `GET /` (`timeZone`), `DELETE /:myOpenHouseId`, `PATCH /:myOpenHouseId/attended` |
 | Notes | `/api/notes` | USER | `POST /`, `PUT /:noteId`, `DELETE /:noteId` |
-| Admin | `/api/admin` | ADMIN | `POST /agents` |
+| Notifications | `/api/notifications` | USER | `GET /` (`page`, `pageSize`), `PATCH /:notificationId/read` |
+| Find agents | `/api/agencies`, `/api/agents` | anyone | `GET /api/agencies` (`area`, required), `GET /api/agents` (`area`, required, and `agencyId`), `GET /api/agents/:id` |
+| Agent | `/api/agent` | AGENT | `GET /profile`, `PUT /profile`, `POST /my-properties`, `GET /my-properties`, `DELETE /my-properties/:trackedId`, `GET /my-properties/:trackedId/analytics` (`period`: `3m`, `6m` or `1y`; default `6m`) |
+| Admin | `/api/admin` | ADMIN | `POST /agents`, `GET /agents/:id`, `PUT /agents/:id`, `DELETE /agents/:id`, `GET /agencies`, `GET /accounts`, `PUT /accounts/:id`, `DELETE /accounts/:id` |
+| Scheduled jobs | `/api/internal/jobs` | the scheduler, with the header `x-job-secret` | `POST /schedule-reminders` |
 
 The roles are `USER`, `AGENT` and `ADMIN`. The same answers are used everywhere: 400 for a request that fails validation (`{ message, errors }`), 401 when not logged in, 403 for the wrong role, 404 when something does not exist **or belongs to another user** (so ids of other users cannot be probed), 409 for a conflict (a second note on the same item, an open house that is over, one that has not started yet). Details and examples are in `openApi.yaml`.
 
-Notes cannot be read yet: the text is returned when a note is created or changed.
+A note comes back with the saved property or the My Open Houses entry it belongs to, as `note` (`{ noteId, content, updatedAt }`, or `null`).
 
 ## Main user journeys
 
@@ -127,7 +135,10 @@ Notes cannot be read yet: the text is returned when a note is created or changed
 4. **Plan a visit.** `POST /api/my-open-houses` with the property and the open house. Adding the same one twice returns the existing entry.
 5. **Follow the visits.** `GET /api/my-open-houses?timeZone=<the browser's time zone>` groups them into today, upcoming, attended and expired. Once an open house has started the user confirms attendance with `PATCH /:myOpenHouseId/attended`, or removes the entry with `DELETE`.
 6. **Keep a note.** `POST /api/notes` on a saved property or on an entry in My Open Houses (one note each), then `PUT` and `DELETE`. A note goes away with the saved property or the entry it belongs to.
-7. **Admin.** The first admin comes from `npm run seed:admin`; an admin creates agent accounts with `POST /api/admin/agents`.
+7. **Get notified.** `GET /api/notifications` lists them, `PATCH /:notificationId/read` marks one as read. A `NEW_OPEN_HOUSE` notification is written to the users who saved a property when the listing is read from the data source (for example on its details page) and shows an open house that was not seen before. `OPEN_HOUSE_REMINDER` (the evening before, from 18:00) and `OPEN_HOUSE_TODAY` (the morning of, from 06:00) are written for the open houses a user added, on the user's own clock: the browser sends its time zone with `PUT /api/users/me/time-zone` (Australia/Brisbane until it does). The reminders are written by `POST /api/internal/jobs/schedule-reminders`, which a scheduler calls every hour with the header `x-job-secret` (see `JOB_SECRET`).
+8. **Find an agent.** Anyone can call `GET /api/agencies?area=` and `GET /api/agents?area=` (optionally with `agencyId`) for the Find Agents page; the `area` is required and is a suburb or a four-digit postcode. `GET /api/agents/:id` gives one public profile. Only published profiles of active agents are listed.
+9. **Work as an agent.** `GET` and `PUT /api/agent/profile` edit the agent's own profile. `POST /api/agent/my-properties` tracks a property; `GET /api/agent/my-properties/:trackedId/analytics?period=` gives numbers only (how many users saved it or added one of its open houses, and a trend), never a user, a note or personal information.
+10. **Admin.** The first admin comes from `npm run seed:admin`. An admin creates agent accounts with `POST /api/admin/agents`, reads, changes and deletes them with `/api/admin/agents/:id`, and lists, changes and deletes any account with `/api/admin/accounts`. A deleted account is only marked as deleted: it cannot log in and gets no reminders.
 
 ## Database migrations
 
@@ -163,11 +174,18 @@ There is no `lint` script. Before a pull request:
     npm test
     npx tsc --noEmit
     npx --yes @redocly/cli lint openApi.yaml
+    npm run test:integration
 
 The tests are in `src/__tests__` (Jest with `@swc/jest`). That transform does not hoist `jest.mock`, so the tests of services, controllers and repositories register their fakes with `jest.doMock` in `beforeAll` and load the module under test afterwards with a dynamic `import()`.
+
+`npm run test:integration` runs the real application against a real MySQL database (`src/__integration__`). It empties every table before each test, so it only accepts a database on this computer whose name ends with `_test`: `TEST_DATABASE_URL`, or the `DATABASE_URL` of `env/local.env` with `_test` added to the database name (`openhouse` becomes `openhouse_test`). Create that database once (an empty one is enough); the command brings its tables up to date with the migrations.
+
+GitHub Actions runs the type check, `npm test` and the integration tests (against a MySQL service) on every pull request to `develop` or `main`.
 
 A new test is worth little until it has been seen to fail: change the code it protects on purpose, check that the test fails, then put the code back.
 
 ## Hosted environment
 
 The hosted copy runs on Render with a TiDB Cloud database and is deployed automatically when something is merged into `main`. A migration that the new code needs must be applied to the hosted database before the merge (see "Database migrations").
+
+The reminders are written by an hourly GitHub Actions workflow (`.github/workflows/schedule-reminders.yml`) that calls `POST /api/internal/jobs/schedule-reminders`. It needs the repository secrets `JOB_BASE_URL` (the address of the hosted API) and `JOB_SECRET` (the same value as `JOB_SECRET` on the host). The host may be asleep, so the first call can take a minute.
