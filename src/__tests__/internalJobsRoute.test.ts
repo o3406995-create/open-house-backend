@@ -9,6 +9,7 @@ import { JOB_SECRET_ENV, JOB_SECRET_HEADER } from "../constants/jobs.js"
 const SECRET = "a-secret-that-is-long-enough"
 const original = process.env[JOB_SECRET_ENV]
 const handled = jest.fn<() => void>()
+const syncHandled = jest.fn<() => void>()
 
 let app: Express
 
@@ -18,6 +19,10 @@ beforeAll(async () => {
       scheduleReminders: (_req: Request, res: Response) => {
         handled()
         res.status(200).json({ ran: true })
+      },
+      syncListings: (_req: Request, res: Response) => {
+        syncHandled()
+        res.status(200).json({ synced: true })
       },
     },
   }))
@@ -32,6 +37,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   handled.mockClear()
+  syncHandled.mockClear()
   process.env[JOB_SECRET_ENV] = SECRET
 })
 
@@ -79,5 +85,37 @@ describe("POST /api/internal/jobs/schedule-reminders", () => {
     expect(res.status).toBe(200)
     expect(res.body).toEqual({ ran: true })
     expect(handled).toHaveBeenCalledTimes(1)
+  })
+})
+
+function postSync(secret?: string) {
+  const req = request(app).post("/api/internal/jobs/sync-listings")
+  if (secret !== undefined) req.set(JOB_SECRET_HEADER, secret)
+  return req.send()
+}
+
+describe("POST /api/internal/jobs/sync-listings", () => {
+  it("answers 404 when the server has no secret, even for a caller that sends one", async () => {
+    delete process.env[JOB_SECRET_ENV]
+
+    const res = await postSync(SECRET)
+
+    expect(res.status).toBe(404)
+    expect(syncHandled).not.toHaveBeenCalled()
+  })
+
+  it("answers 401 without the secret, and for a wrong one, and does not reach the handler", async () => {
+    expect((await postSync()).status).toBe(401)
+    expect((await postSync("not-the-right-secret-at-all")).status).toBe(401)
+    expect(syncHandled).not.toHaveBeenCalled()
+  })
+
+  it("runs the sync for the right secret, without any login, and not the reminders", async () => {
+    const res = await postSync(SECRET)
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ synced: true })
+    expect(syncHandled).toHaveBeenCalledTimes(1)
+    expect(handled).not.toHaveBeenCalled()
   })
 })

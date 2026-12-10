@@ -7,6 +7,7 @@ import { AppError } from "../lib/AppError.js"
 // fake is registered (see savedProperty.service.test.ts for why).
 const mockGenerate = jest.fn<() => Promise<unknown>>()
 const mockGenerateMorning = jest.fn<() => Promise<unknown>>()
+const mockSync = jest.fn<() => Promise<unknown>>()
 
 let jobsController: typeof import("../controllers/jobs.controller.js").jobsController
 
@@ -18,6 +19,10 @@ beforeAll(async () => {
     },
   }))
 
+  jest.doMock("../services/listingSync.service.js", () => ({
+    listingSyncService: { run: (...args: []) => mockSync(...args) },
+  }))
+
   const loaded = await import("../controllers/jobs.controller.js")
   jobsController = loaded.jobsController
 })
@@ -25,6 +30,7 @@ beforeAll(async () => {
 beforeEach(() => {
   mockGenerate.mockReset()
   mockGenerateMorning.mockReset()
+  mockSync.mockReset()
 })
 
 function fakeResponse() {
@@ -105,5 +111,48 @@ describe("jobsController.scheduleReminders", () => {
     const { next } = await call()
 
     expect(next).toHaveBeenCalledWith(eveningError)
+  })
+})
+
+describe("jobsController.syncListings", () => {
+  const RESULT = { checked: 3, refreshed: 2, removed: 1, openHousesCancelled: 2, failed: 0, stopped: false }
+
+  async function callSync() {
+    const res = fakeResponse()
+    const next = jest.fn<(err?: unknown) => void>()
+
+    await jobsController.syncListings({} as Request, res as unknown as Response, next as unknown as NextFunction)
+
+    return { res, next }
+  }
+
+  it("answers 200 with what the run did, and lets the service use the time of now", async () => {
+    mockSync.mockResolvedValue(RESULT)
+
+    const { res, next } = await callSync()
+
+    expect(mockSync).toHaveBeenCalledWith()
+    expect(res.status).toHaveBeenCalledWith(200)
+    expect(res.json).toHaveBeenCalledWith(RESULT)
+    expect(next).not.toHaveBeenCalled()
+  })
+
+  it("hands an error of the service to next and answers nothing itself", async () => {
+    const error = new AppError("Something went wrong", 500)
+    mockSync.mockRejectedValue(error)
+
+    const { res, next } = await callSync()
+
+    expect(next).toHaveBeenCalledWith(error)
+    expect(res.status).not.toHaveBeenCalled()
+  })
+
+  it("does not write any reminder", async () => {
+    mockSync.mockResolvedValue(RESULT)
+
+    await callSync()
+
+    expect(mockGenerate).not.toHaveBeenCalled()
+    expect(mockGenerateMorning).not.toHaveBeenCalled()
   })
 })

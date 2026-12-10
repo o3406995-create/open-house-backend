@@ -79,12 +79,14 @@ All listing data goes through a provider chosen by `PROPERTY_DATA_SOURCE`.
 
 Both providers return the same shapes, so nothing else depends on the choice. A saved property and an entry in My Open Houses also keep a snapshot of the listing in the database: My Open Houses answers from the snapshot, and the saved properties list checks the provider and falls back to the snapshot.
 
+A scheduled job keeps the stored snapshots in step with the data source, so they do not go stale when nobody opens a listing: `POST /api/internal/jobs/sync-listings` (every 6 hours, see "Hosted environment"). It reads again the listings that somebody cares about (saved, added to My Open Houses or followed by an agent) and writes what the data source says. A listing that the data source no longer has is marked `OFF_MARKET` (and comes back as `ACTIVE` when it returns), and its open houses that are still to come are cancelled. An open house that is still to come and is no longer listed (a moved one gets a new id with Domain) is cancelled too. Nobody is notified of a cancellation; new open houses notify the people who saved the property, as when it is read on request. A listing that could not be checked is left as it is, and the run stops when ten calls in a row fail.
+
 ## Project structure
 
     prisma/              schema.prisma and the migrations
     openApi.yaml         static API description
     env/                 env/local.env is yours and never committed; dev.env, sit.env and uat.env hold placeholders only
-    .github/workflows/   CI (type check, tests, integration tests) and the hourly job that writes the reminders
+    .github/workflows/   CI (type check, tests, integration tests) and the scheduled jobs (reminders, listing sync)
     src/
       server.ts          starts the server (listens on PORT)
       app.ts             builds the app: middleware and the mounted routes (the tests use this one)
@@ -121,7 +123,7 @@ Everything is under `/api`. The login token is an HttpOnly cookie named `token`.
 | Find agents | `/api/agencies`, `/api/agents` | anyone | `GET /api/agencies` (`area`, required), `GET /api/agents` (`area`, required, and `agencyId`), `GET /api/agents/:id` |
 | Agent | `/api/agent` | AGENT | `GET /profile`, `PUT /profile`, `POST /my-properties`, `GET /my-properties`, `DELETE /my-properties/:trackedId`, `GET /my-properties/:trackedId/analytics` (`period`: `3m`, `6m` or `1y`; default `6m`) |
 | Admin | `/api/admin` | ADMIN | `POST /agents`, `GET /agents/:id`, `PUT /agents/:id`, `DELETE /agents/:id`, `GET /agencies`, `GET /accounts`, `PUT /accounts/:id`, `DELETE /accounts/:id` |
-| Scheduled jobs | `/api/internal/jobs` | the scheduler, with the header `x-job-secret` | `POST /schedule-reminders` |
+| Scheduled jobs | `/api/internal/jobs` | the scheduler, with the header `x-job-secret` | `POST /schedule-reminders`, `POST /sync-listings` |
 
 The roles are `USER`, `AGENT` and `ADMIN`. The same answers are used everywhere: 400 for a request that fails validation (`{ message, errors }`), 401 when not logged in, 403 for the wrong role, 404 when something does not exist **or belongs to another user** (so ids of other users cannot be probed), 409 for a conflict (a second note on the same item, an open house that is over, one that has not started yet). Details and examples are in `openApi.yaml`.
 
@@ -188,4 +190,4 @@ A new test is worth little until it has been seen to fail: change the code it pr
 
 The hosted copy runs on Render with a TiDB Cloud database and is deployed automatically when something is merged into `main`. A migration that the new code needs must be applied to the hosted database before the merge (see "Database migrations").
 
-The reminders are written by an hourly GitHub Actions workflow (`.github/workflows/schedule-reminders.yml`) that calls `POST /api/internal/jobs/schedule-reminders`. It needs the repository secrets `JOB_BASE_URL` (the address of the hosted API) and `JOB_SECRET` (the same value as `JOB_SECRET` on the host). The host may be asleep, so the first call can take a minute.
+Two GitHub Actions workflows call the scheduled jobs: `.github/workflows/schedule-reminders.yml` (every hour, `POST /api/internal/jobs/schedule-reminders`) and `.github/workflows/sync-listings.yml` (every 6 hours, `POST /api/internal/jobs/sync-listings`). Both need the repository secrets `JOB_BASE_URL` (the address of the hosted API) and `JOB_SECRET` (the same value as `JOB_SECRET` on the host). The host may be asleep, so the first call can take a minute. A workflow can also be started by hand from the Actions tab.

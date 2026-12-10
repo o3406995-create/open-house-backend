@@ -1,0 +1,40 @@
+name: Sync listings
+
+# Every 6 hours: the job reads the listings that somebody cares about again from the data source and brings
+# the stored copies in step (new details, listings that are gone, open houses that were cancelled or moved).
+# It is safe to run as often as needed. Scheduled runs only happen on the default branch, and can start a few
+# minutes late.
+on:
+  schedule:
+    - cron: "37 */6 * * *"
+  workflow_dispatch:
+
+# Nothing here uses the token of the workflow, so it gets none
+permissions: {}
+
+# A run can take minutes (the server may be asleep, and every listing is a call to the data source): the next
+# one waits instead of overlapping
+concurrency:
+  group: sync-listings
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Call the job
+        env:
+          JOB_BASE_URL: ${{ secrets.JOB_BASE_URL }}
+          JOB_SECRET: ${{ secrets.JOB_SECRET }}
+        run: |
+          set -euo pipefail
+          test -n "$JOB_BASE_URL" || { echo "The secret JOB_BASE_URL is not set"; exit 1; }
+          test -n "$JOB_SECRET" || { echo "The secret JOB_SECRET is not set"; exit 1; }
+          # The server may be asleep (free hosting): the first answer can take a minute, and a run that reads
+          # many listings takes longer
+          curl --fail-with-body --silent --show-error \
+            --max-time 600 --retry 3 --retry-delay 20 --retry-connrefused \
+            -X POST "$JOB_BASE_URL/api/internal/jobs/sync-listings" \
+            -H "x-job-secret: $JOB_SECRET"
+          echo
