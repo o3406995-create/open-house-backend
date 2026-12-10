@@ -21,6 +21,7 @@ The interactive API documentation is at `http://localhost:3000/api-docs`; the st
 | `npm start` | Starts the API without reload |
 | `npm run dev:cloud`, `npm run sit`, `npm run uat` | Start with reload using `env/dev.env`, `env/sit.env` or `env/uat.env`. These can point at hosted databases: do not use them for local work |
 | `npm run seed:admin` (and `:dev`, `:sit`, `:uat`) | Creates the first admin account in the matching environment |
+| `npm run seed:dev` (add `-- --reset` to remove it) | Fills the local database with demo accounts, agents, saves, open houses and notifications. Local MySQL only |
 | `npm test`, `npm run test:watch`, `npm run test:coverage` | Jest |
 
 ## Environment variables
@@ -44,6 +45,27 @@ The interactive API documentation is at `http://localhost:3000/api-docs`; the st
 | `ADMIN_SEED_NAME` | no | `Admin` | Name of that account |
 
 Never commit real values. `.env.example` has local defaults and placeholders only, and `env/dev.env`, `env/sit.env` and `env/uat.env` are committed with placeholder values only: put real values in a copy outside Git or in the host's settings, never in those files.
+
+## Demo data for development
+
+`npm run seed:dev` fills your local database with demo data, so every screen has something to show. It reads `env/local.env` and **refuses to run** unless `DATABASE_URL` points at `localhost`, `127.0.0.1` or `[::1]` and `NODE_ENV` is not `production`. Only the host name is checked, so do not point `localhost` at a tunnel to a hosted database. It can be run again and again: it only fills what is missing and puts changed demo rows back. `npm run seed:dev -- --reset` removes the demo accounts and everything that hangs on them (real accounts are not touched); run it without the flag to fill again. The dates move with the day you run it.
+
+All demo accounts use the password `DemoPassword123!`:
+
+| Role | E-mail | What it shows |
+|---|---|---|
+| Admin | `dana.admin@example.com` | The account list (22 accounts, more than one page) |
+| User | `alex.user@example.com` | Saved listings with notes; open houses today or upcoming, and an attended one; notifications |
+| User | `sam.user@example.com` | An open house that was missed (expired) |
+| User | `jo.user@example.com` | Nothing yet: every empty state |
+| User | `casey.user@example.com` | A disabled account: sign-in returns 403 |
+| User | `buyer01.user@example.com` to `buyer14.user@example.com` | Saves and open-house interest that fill the agent figures |
+| Agent | `sarah.agent@example.com` | Follows 2 listings, figures for every period |
+| Agent | `james.agent@example.com` | Follows 1 listing |
+| Agent | `olivia.agent@example.com` | A published profile with no service areas |
+| Agent | `pat.agent@example.com` | A profile that is not published (hidden in the public directory) |
+
+The listings are the built-in mock listings (`mock-1` to `mock-5`), whatever `PROPERTY_DATA_SOURCE` says.
 
 ## Property data: mock or Domain
 
