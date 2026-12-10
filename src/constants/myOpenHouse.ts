@@ -4,6 +4,7 @@
 export const MY_OPEN_HOUSE_MAX_ATTEMPTS = 4
 
 export const OPEN_HOUSE_STATUS_SCHEDULED = "SCHEDULED" as const
+export const OPEN_HOUSE_STATUS_CANCELLED = "CANCELLED" as const
 
 export const MY_OPEN_HOUSE_ERROR_INVALID_ID = "Invalid open house id."
 export const MY_OPEN_HOUSE_ERROR_NOT_FOUND = "Open house not found."
