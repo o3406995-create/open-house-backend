@@ -43,6 +43,8 @@ The interactive API documentation is at `http://localhost:3000/api-docs`; the st
 | `DOMAIN_AUTH_URL`, `DOMAIN_API_BASE_URL` | no | the public Domain addresses | Override the Domain endpoints |
 | `ADMIN_SEED_EMAIL`, `ADMIN_SEED_PASSWORD` | for `seed:admin` | none | The first admin account |
 | `ADMIN_SEED_NAME` | no | `Admin` | Name of that account |
+| `JOB_SECRET` | for the scheduled jobs | none | Secret that the scheduler sends to call `POST /api/internal/jobs/...`. Empty, or shorter than 16 characters, switches the jobs off |
+| `TEST_DATABASE_URL` | no | `DATABASE_URL` with `_test` added to the database name | The database that `npm run test:integration` empties and fills. It must be on this computer and its name must end with `_test` |
 
 Never commit real values. `.env.example` has local defaults and placeholders only, and `env/dev.env`, `env/sit.env` and `env/uat.env` are committed with placeholder values only: put real values in a copy outside Git or in the host's settings, never in those files.
 
