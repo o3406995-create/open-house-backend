@@ -33,8 +33,14 @@ jobs:
           test -n "$JOB_SECRET" || { echo "The secret JOB_SECRET is not set"; exit 1; }
           # The server may be asleep (free hosting): the first answer can take a minute, and a run that reads
           # many listings takes longer
-          curl --fail-with-body --silent --show-error \
+          response=$(curl --fail-with-body --silent --show-error \
             --max-time 600 --retry 3 --retry-delay 20 --retry-connrefused \
             -X POST "$JOB_BASE_URL/api/internal/jobs/sync-listings" \
-            -H "x-job-secret: $JOB_SECRET"
-          echo
+            -H "x-job-secret: $JOB_SECRET") || { echo "$response"; exit 1; }
+          echo "$response"
+          # The server answers 200 even when it gave up because the data source kept failing: say so here, or
+          # the run would look fine
+          if echo "$response" | grep -q '"stopped":true'; then
+            echo "The run was stopped: too many calls to the data source failed in a row"
+            exit 1
+          fi
