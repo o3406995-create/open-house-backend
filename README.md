@@ -63,7 +63,7 @@ All demo accounts use the password `DemoPassword123!`:
 | User | `jo.user@example.com` | Nothing yet: every empty state |
 | User | `casey.user@example.com` | A disabled account: sign-in returns 403 |
 | User | `buyer01.user@example.com` to `buyer14.user@example.com` | Saves and open-house interest that fill the agent figures |
-| Agent | `sarah.agent@example.com` | Follows 2 listings, figures for every period |
+| Agent | `sarah.agent@example.com` | Follows 2 listings, figures for every period; she is the listing agent of `mock-1` (the same contact e-mail), so the details of that listing link to her profile |
 | Agent | `james.agent@example.com` | Follows 1 listing |
 | Agent | `olivia.agent@example.com` | A published profile with no service areas |
 | Agent | `pat.agent@example.com` | A profile that is not published (hidden in the public directory) |
@@ -132,7 +132,7 @@ A note comes back with the saved property or the My Open Houses entry it belongs
 ## Main user journeys
 
 1. **Sign up and log in.** `POST /api/auth/register`, then `POST /api/auth/login`; the token comes back as a cookie. Agents are created by an admin.
-2. **Find open houses.** `POST /api/properties/search` with a place, a radius and optional filters, then `GET /api/properties/:externalId` for one listing and its open houses.
+2. **Find open houses.** `POST /api/properties/search` with a place, a radius and optional filters, then `GET /api/properties/:externalId` for one listing and its open houses. The listing agent in the answer carries `agentId`: the id of the agent of this platform whose published profile has the same public contact e-mail (the e-mail of the profile, never the login), or `null`. The public profile is then at `GET /api/agents/:id`.
 3. **Save a property.** `POST /api/saved-properties`; the list shows each one as `AVAILABLE`, `REMOVED` (the data source no longer has it) or `UNKNOWN` (it could not be checked).
 4. **Plan a visit.** `POST /api/my-open-houses` with the property and the open house. Adding the same one twice returns the existing entry.
 5. **Follow the visits.** `GET /api/my-open-houses?timeZone=<the browser's time zone>` groups them into today, upcoming, attended and expired. Once an open house has started the user confirms attendance with `PATCH /:myOpenHouseId/attended`, or removes the entry with `DELETE`.

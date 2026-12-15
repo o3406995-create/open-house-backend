@@ -9,6 +9,7 @@ const mockSearch = jest.fn<(criteria: PropertySearchCriteria) => Promise<Propert
 const domainSearch = jest.fn<(criteria: PropertySearchCriteria) => Promise<PropertySummaryDTO[]>>()
 const mockGetById = jest.fn<(externalId: string) => Promise<PropertyDetailDTO | null>>()
 const domainGetById = jest.fn<(externalId: string) => Promise<PropertyDetailDTO | null>>()
+const mockFindAgentIds = jest.fn<(emails: string[]) => Promise<{ agent_id: number } | null>>()
 
 let propertyService: typeof import("../services/property.service.js").propertyService
 let savedSource: string | undefined
@@ -30,6 +31,10 @@ beforeAll(async () => {
     openHouseNotificationService: { recordOpenHouses: () => Promise.resolve(undefined) },
   }))
 
+  jest.doMock("../repositories/agentProfile.repository.js", () => ({
+    agentProfileRepository: { findListedIdByContactEmail: (emails: string[]) => mockFindAgentIds(emails) },
+  }))
+
   const loaded = await import("../services/property.service.js")
   propertyService = loaded.propertyService
 })
@@ -41,6 +46,7 @@ beforeEach(() => {
   domainSearch.mockResolvedValue([])
   mockGetById.mockResolvedValue(null)
   domainGetById.mockResolvedValue(null)
+  mockFindAgentIds.mockResolvedValue(null)
 })
 
 afterEach(() => {
@@ -203,5 +209,62 @@ describe("propertyService.search: the criteria that go to the data source", () =
     mockSearch.mockRejectedValue(failure)
 
     await expect(propertyService.search(input())).rejects.toBe(failure)
+  })
+})
+
+describe("propertyService.getDetails: the agent profile of the listing agent", () => {
+  const LISTING_AGENT = { name: "Sarah Mitchell", agencyName: "Harbour Realty", phone: null, email: "Sarah@Example.com ", photoUrl: null }
+  const withAgent = (agent: PropertyDetailDTO["agent"]): PropertyDetailDTO => ({ ...PROPERTY, agent })
+
+  it("adds the id of the agent whose contact e-mail is the e-mail of the listing agent", async () => {
+    mockGetById.mockResolvedValue(withAgent(LISTING_AGENT))
+    mockFindAgentIds.mockResolvedValue({ agent_id: 5 })
+
+    const detail = await propertyService.getDetails("p-1")
+
+    expect(detail.agent).toEqual({ ...LISTING_AGENT, agentId: 5 })
+    expect(mockFindAgentIds).toHaveBeenCalledWith(["Sarah@Example.com", "sarah@example.com"])
+  })
+
+  it("asks once with a single e-mail when the e-mail is already in lower case", async () => {
+    mockGetById.mockResolvedValue(withAgent({ ...LISTING_AGENT, email: "sarah@example.com" }))
+
+    await propertyService.getDetails("p-1")
+
+    expect(mockFindAgentIds).toHaveBeenCalledWith(["sarah@example.com"])
+  })
+
+  it("gives a null agentId when nobody on the platform has that e-mail", async () => {
+    mockGetById.mockResolvedValue(withAgent(LISTING_AGENT))
+
+    expect((await propertyService.getDetails("p-1")).agent?.agentId).toBeNull()
+  })
+
+  it.each([null, "", "   "])("does not look anything up, and gives a null agentId, for the e-mail %j", async (email) => {
+    mockGetById.mockResolvedValue(withAgent({ ...LISTING_AGENT, email }))
+
+    expect((await propertyService.getDetails("p-1")).agent?.agentId).toBeNull()
+    expect(mockFindAgentIds).not.toHaveBeenCalled()
+  })
+
+  it("keeps a property without a listing agent as it is, without looking anything up", async () => {
+    mockGetById.mockResolvedValue(PROPERTY)
+
+    expect(await propertyService.getDetails("p-1")).toEqual(PROPERTY)
+    expect(mockFindAgentIds).not.toHaveBeenCalled()
+  })
+
+  it("still gives the property, with a null agentId, when the lookup fails", async () => {
+    mockGetById.mockResolvedValue(withAgent(LISTING_AGENT))
+    mockFindAgentIds.mockRejectedValue(new Error("database down"))
+    jest.spyOn(console, "error").mockImplementation(() => undefined)
+
+    const detail = await propertyService.getDetails("p-1")
+
+    expect(detail.agent).toEqual({ ...LISTING_AGENT, agentId: null })
+  })
+
+  it("answers 404 for a property that is not there", async () => {
+    await expect(propertyService.getDetails("nope")).rejects.toMatchObject({ statusCode: 404 })
   })
 })

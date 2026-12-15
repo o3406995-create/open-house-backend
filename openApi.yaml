@@ -184,6 +184,13 @@ components:
         photoUrl:
           type: string
           nullable: true
+        agentId:
+          type: integer
+          nullable: true
+          description: >-
+            The id of the agent of this platform whose public contact e-mail is the e-mail of the listing agent
+            and whose profile is published, or null. When it is set, the profile is at GET /api/agents/{id}.
+          example: 1
 
     PropertySummary:
       type: object

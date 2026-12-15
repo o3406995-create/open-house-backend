@@ -91,3 +91,27 @@ describe("agentProfileRepository.findListedById", () => {
     await expect(agentProfileRepository.findListedById(7)).rejects.toThrow("boom")
   })
 })
+
+describe("agentProfileRepository.findListedIdByContactEmail", () => {
+  it("asks for a listed agent whose public contact e-mail is one of these, the lowest id first, and reads only the id", async () => {
+    await agentProfileRepository.findListedIdByContactEmail(["A@x.com", "a@x.com"])
+
+    expect(mockFindFirst).toHaveBeenCalledWith({
+      where: { contact_email: { in: ["A@x.com", "a@x.com"] }, ...LISTED_USER },
+      select: { agent_id: true },
+      orderBy: { agent_id: "asc" },
+    })
+  })
+
+  it("never looks at the e-mail of the account, which is the login", async () => {
+    await agentProfileRepository.findListedIdByContactEmail(["a@x.com"])
+
+    expect(JSON.stringify(mockFindFirst.mock.calls[0]?.[0])).not.toContain('"user":{"email"')
+  })
+
+  it("gives back what the database answered", async () => {
+    mockFindFirst.mockResolvedValue({ agent_id: 4 })
+
+    expect(await agentProfileRepository.findListedIdByContactEmail(["a@x.com"])).toEqual({ agent_id: 4 })
+  })
+})

@@ -140,7 +140,7 @@ export const DEMO_AGENT_PROFILES: DemoAgentProfile[] = [
     licenseNumber: "QLD-100001",
     bio: "Sarah has sold homes in inner Brisbane for more than ten years and knows every street between the city and New Farm.",
     website: "https://harbour-realty.example.com/sarah",
-    contactEmail: "sarah@harbour-realty.example.com",
+    contactEmail: "sarah@example.com",
     profileImage: "https://i.pravatar.cc/200?img=47",
     published: true,
     serviceAreas: ["Brisbane", "New Farm", "4000"],

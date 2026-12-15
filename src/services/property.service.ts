@@ -2,7 +2,12 @@ import { AppError } from "../lib/AppError.js"
 import { domainPropertyProvider } from "../providers/domainPropertyProvider.js"
 import { mockPropertyProvider } from "../providers/mockPropertyProvider.js"
 import type { PropertyDataProvider } from "../providers/propertyDataProvider.js"
-import type { PropertyDetailDTO, PropertySearchCriteria, PropertySource } from "../types/property.js"
+import type {
+  PropertyDetailDTO,
+  PropertyDetailResponseDTO,
+  PropertySearchCriteria,
+  PropertySource,
+} from "../types/property.js"
 import type { PropertySearchInput } from "../validators/property.validator.js"
 import {
   PROPERTY_DATA_SOURCE_ENV,
@@ -11,6 +16,7 @@ import {
 } from "../constants/property.js"
 import { SOURCE_DOMAIN, SOURCE_MOCK } from "../constants/domain.js"
 import { openHouseNotificationService } from "./openHouseNotification.service.js"
+import { agentProfileRepository } from "../repositories/agentProfile.repository.js"
 
 function propertyProvider(): PropertyDataProvider {
   if (process.env[PROPERTY_DATA_SOURCE_ENV] === PROPERTY_DATA_SOURCE_DOMAIN) {
@@ -51,6 +57,21 @@ async function noteOpenHouses(property: PropertyDetailDTO): Promise<void> {
   }
 }
 
+// The id of the agent of this platform that the e-mail of the listing agent belongs to, or null. The comparison is on the
+// public contact e-mail of a listed profile; the e-mail is tried as it came and in lower case, because the database may
+// compare without ignoring case. Like noteOpenHouses it must never make reading a property fail.
+async function findPlatformAgentId(email: string | null): Promise<number | null> {
+  const trimmed = email?.trim() ?? ""
+  if (trimmed === "") return null
+  try {
+    const row = await agentProfileRepository.findListedIdByContactEmail([...new Set([trimmed, trimmed.toLowerCase()])])
+    return row ? row.agent_id : null
+  } catch (err) {
+    console.error(`Could not look up the agent of ${trimmed}:`, err)
+    return null
+  }
+}
+
 export const propertyService = {
   search: (input: PropertySearchInput) => {
     return propertyProvider().search(toCriteria(input))
@@ -78,5 +99,13 @@ export const propertyService = {
     }
     await noteOpenHouses(property)
     return property
+  },
+
+  // What the details endpoint answers: the property, with the id of the agent profile on this platform (if any) added
+  // to the listing agent.
+  getDetails: async (externalId: string): Promise<PropertyDetailResponseDTO> => {
+    const property = await propertyService.getById(externalId)
+    if (!property.agent) return { ...property, agent: null }
+    return { ...property, agent: { ...property.agent, agentId: await findPlatformAgentId(property.agent.email) } }
   },
 }
