@@ -60,14 +60,15 @@ async function noteOpenHouses(property: PropertyDetailDTO): Promise<void> {
 // The id of the agent of this platform that the e-mail of the listing agent belongs to, or null. The comparison is on the
 // public contact e-mail of a listed profile; the e-mail is tried as it came and in lower case, because the database may
 // compare without ignoring case. Like noteOpenHouses it must never make reading a property fail.
-async function findPlatformAgentId(email: string | null): Promise<number | null> {
+async function findPlatformAgentId(externalId: string, email: string | null): Promise<number | null> {
   const trimmed = email?.trim() ?? ""
   if (trimmed === "") return null
   try {
     const row = await agentProfileRepository.findListedIdByContactEmail([...new Set([trimmed, trimmed.toLowerCase()])])
     return row ? row.agent_id : null
   } catch (err) {
-    console.error(`Could not look up the agent of ${trimmed}:`, err)
+    // The listing is named, not the e-mail: an e-mail address is personal data and stays out of the log
+    console.error(`Could not look up the agent profile of ${externalId}:`, err)
     return null
   }
 }
@@ -106,6 +107,6 @@ export const propertyService = {
   getDetails: async (externalId: string): Promise<PropertyDetailResponseDTO> => {
     const property = await propertyService.getById(externalId)
     if (!property.agent) return { ...property, agent: null }
-    return { ...property, agent: { ...property.agent, agentId: await findPlatformAgentId(property.agent.email) } }
+    return { ...property, agent: { ...property.agent, agentId: await findPlatformAgentId(property.externalId, property.agent.email) } }
   },
 }

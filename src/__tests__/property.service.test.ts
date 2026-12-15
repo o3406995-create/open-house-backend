@@ -257,11 +257,14 @@ describe("propertyService.getDetails: the agent profile of the listing agent", (
   it("still gives the property, with a null agentId, when the lookup fails", async () => {
     mockGetById.mockResolvedValue(withAgent(LISTING_AGENT))
     mockFindAgentIds.mockRejectedValue(new Error("database down"))
-    jest.spyOn(console, "error").mockImplementation(() => undefined)
+    const logged = jest.spyOn(console, "error").mockImplementation(() => undefined)
 
     const detail = await propertyService.getDetails("p-1")
 
     expect(detail.agent).toEqual({ ...LISTING_AGENT, agentId: null })
+    // The log names the listing and never carries the e-mail of the agent
+    expect(JSON.stringify(logged.mock.calls)).toContain("p-1")
+    expect(JSON.stringify(logged.mock.calls).toLowerCase()).not.toContain("sarah@example.com")
   })
 
   it("answers 404 for a property that is not there", async () => {
