@@ -60,3 +60,13 @@ export interface PropertyDetailDTO extends PropertySummaryDTO {
   images: string[]
   agent: AgentDTO | null
 }
+
+// The listing agent as the details endpoint answers it: with the id of the agent of this platform whose public contact
+// e-mail is the same (null when there is none), which is the way to the public profile.
+export interface ListingAgentDTO extends AgentDTO {
+  agentId: number | null
+}
+
+export interface PropertyDetailResponseDTO extends Omit<PropertyDetailDTO, "agent"> {
+  agent: ListingAgentDTO | null
+}

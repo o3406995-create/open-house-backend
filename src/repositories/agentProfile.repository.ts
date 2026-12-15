@@ -30,6 +30,16 @@ const AGENT_PROFILE_SELECT = {
 } as const
 
 export const agentProfileRepository = {
+  // The agent that can be listed and whose public contact e-mail is one of these. Only the contact e-mail of the
+  // profile is looked at, never the e-mail of the account (it is the login). The lowest id when several profiles share it.
+  findListedIdByContactEmail: (emails: string[]) => {
+    return prisma.agentProfile.findFirst({
+      where: { contact_email: { in: emails }, ...LISTED_AGENT },
+      select: { agent_id: true },
+      orderBy: { agent_id: "asc" },
+    })
+  },
+
   // One agent that can be listed. Null when there is no profile with this id, and also when the account is
   // disabled, deleted or not an agent: the three look the same from outside.
   findListedById: (agentId: number) => {

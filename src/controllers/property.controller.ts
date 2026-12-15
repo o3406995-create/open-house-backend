@@ -36,7 +36,7 @@ export const propertyController = {
         })
       }
 
-      const property = await propertyService.getById(parsed.data.externalId)
+      const property = await propertyService.getDetails(parsed.data.externalId)
       return res.status(200).json({ property })
     } catch (err) {
       next(err)

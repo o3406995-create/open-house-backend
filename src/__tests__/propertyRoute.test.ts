@@ -33,6 +33,7 @@ const CENTRE = { latitude: -27.47, longitude: 153.02, radiusMeters: 10000 }
 
 const mockFindActiveById = jest.fn<(id: number) => Promise<{ user_id: number; role: string } | null>>()
 const mockRecord = jest.fn<(listing: unknown, openHouses: unknown) => Promise<unknown>>()
+const mockFindAgentIds = jest.fn<(emails: string[]) => Promise<{ agent_id: number } | null>>()
 
 let app: Express
 let originalSecret: string | undefined
@@ -51,6 +52,10 @@ beforeAll(async () => {
     openHouseNotificationService: {
       recordOpenHouses: (listing: unknown, openHouses: unknown) => mockRecord(listing, openHouses),
     },
+  }))
+
+  jest.doMock("../repositories/agentProfile.repository.js", () => ({
+    agentProfileRepository: { findListedIdByContactEmail: (emails: string[]) => mockFindAgentIds(emails) },
   }))
 
   const { default: propertyRoutes } = await import("../routes/property.routes.js")
@@ -72,6 +77,8 @@ afterAll(() => {
 beforeEach(() => {
   mockFindActiveById.mockResolvedValue({ user_id: USER_ID, role: "USER" })
   mockRecord.mockResolvedValue(undefined)
+  mockFindAgentIds.mockReset()
+  mockFindAgentIds.mockResolvedValue(null)
 })
 
 const COOKIE = `${AUTH_COOKIE_NAME}=${jwt.sign({ sub: String(USER_ID), role: "USER" }, SECRET)}`
@@ -229,13 +236,30 @@ describe("GET /api/properties/:externalId", () => {
     expect(res.status).toBe(200)
     expect(Object.keys(res.body)).toEqual(["property"])
     expect(Object.keys(res.body.property).sort()).toEqual(DETAIL_KEYS)
-    expect(res.body.property).toEqual(asSent(mockOf("mock-1")))
+    expect(res.body.property).toEqual(asSent({ ...mockOf("mock-1"), agent: { ...mockOf("mock-1").agent, agentId: null } }))
   })
 
-  it("gives the details of the agent", async () => {
+  it("gives the details of the agent, with agentId null when nobody on the platform has the e-mail", async () => {
     const res = await detail("mock-1")
 
-    expect(Object.keys(res.body.property.agent).sort()).toEqual(["agencyName", "email", "name", "phone", "photoUrl"])
+    expect(Object.keys(res.body.property.agent).sort()).toEqual(["agencyName", "agentId", "email", "name", "phone", "photoUrl"])
+    expect(res.body.property.agent.agentId).toBeNull()
+    expect(mockFindAgentIds).toHaveBeenCalledWith(["sarah@example.com"])
+  })
+
+  it("gives the id of the agent of the platform when the contact e-mail is the same", async () => {
+    mockFindAgentIds.mockResolvedValue({ agent_id: 12 })
+
+    const res = await detail("mock-1")
+
+    expect(res.status).toBe(200)
+    expect(res.body.property.agent.agentId).toBe(12)
+  })
+
+  it("does not look for an agent, and has no agent, for a property without one", async () => {
+    await detail("mock-3")
+
+    expect(mockFindAgentIds).not.toHaveBeenCalled()
   })
 
   it("gives an empty list of images and open houses, and no agent, for a property that has none", async () => {

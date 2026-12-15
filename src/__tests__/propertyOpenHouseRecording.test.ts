@@ -26,6 +26,10 @@ beforeAll(async () => {
     },
   }))
 
+  jest.doMock("../repositories/agentProfile.repository.js", () => ({
+    agentProfileRepository: { findListedIdByContactEmail: () => Promise.resolve(null) },
+  }))
+
   const loaded = await import("../services/property.service.js")
   propertyService = loaded.propertyService
 })
