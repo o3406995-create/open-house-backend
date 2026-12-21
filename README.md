@@ -45,7 +45,7 @@ The interactive API documentation is at `http://localhost:3000/api-docs`; the st
 | `ADMIN_SEED_EMAIL`, `ADMIN_SEED_PASSWORD` | for `seed:admin` | none | The first admin account |
 | `ADMIN_SEED_NAME` | no | `Admin` | Name of that account |
 | `JOB_SECRET` | for the scheduled jobs | none | Secret that the scheduler sends to call `POST /api/internal/jobs/...`. Empty, or shorter than 16 characters, switches the jobs off |
-| `REMINDERS_IN_PROCESS` | no | off | `true` makes the server write the reminders itself, once an hour while it is awake (the first run is a minute after it starts). It is for a host where the call from the scheduler below does not always get through. Running both is safe: a reminder is never written twice |
+| `REMINDERS_IN_PROCESS` | no | off | `true` makes the server write the reminders itself, once an hour while it is awake (the first run is a minute after it starts, so a host that sleeps runs it after each wake-up). It is for a host where the call from the scheduler below does not always get through. Running both is safe: a reminder is never written twice |
 | `TEST_DATABASE_URL` | no | `DATABASE_URL` with `_test` added to the database name | The database that `npm run test:integration` empties and fills. It must be on this computer and its name must end with `_test` |
 
 Never commit real values. `.env.example` has local defaults and placeholders only, and `env/dev.env`, `env/sit.env` and `env/uat.env` are committed with placeholder values only: put real values in a copy outside Git or in the host's settings, never in those files.
