@@ -16,8 +16,14 @@ import {
 const addressSchema = z.email()
 const LINE_BREAK = /[\r\n]/
 
+// Whether emails are really sent. The name may have other capitals or spaces around it (Resend, "resend "): a typo in the
+// settings of the host should not switch the sending off without a sign.
+export function sendsRealEmails(): boolean {
+  return process.env[EMAIL_PROVIDER_ENV]?.trim().toLowerCase() === EMAIL_PROVIDER_RESEND
+}
+
 function emailProvider(): EmailProvider {
-  return process.env[EMAIL_PROVIDER_ENV] === EMAIL_PROVIDER_RESEND ? resendEmailProvider : logEmailProvider
+  return sendsRealEmails() ? resendEmailProvider : logEmailProvider
 }
 
 export const emailService = {

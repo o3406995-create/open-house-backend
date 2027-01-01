@@ -150,6 +150,15 @@ describe("emailService.send", () => {
     expect(JSON.parse(String(init.body)).from).toBe("Open House <hello@example.com>")
   })
 
+  it("takes EMAIL_PROVIDER with other capitals and spaces as resend", async () => {
+    process.env.EMAIL_PROVIDER = " Resend "
+    process.env.RESEND_API_KEY = KEY
+
+    await emailService.send({ to: ADDRESS, subject: "Hello", html: "<p>Hi</p>" })
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+  })
+
   it.each(["", "not an address", "a@b", "two@example.com, three@example.com", "x@example.com\nBcc: y@example.com"])(
     "rejects the address %j with 400, and sends nothing",
     async (to) => {
