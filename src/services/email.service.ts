@@ -27,11 +27,15 @@ function emailProvider(): EmailProvider {
 }
 
 export const emailService = {
-  // Sends one email to one address. It throws when the address or the subject is not valid (400), or when the email service
-  // does not take the email (502, or 504 when it is too slow): the feature that calls it decides what that means for the person.
+  // Sends one email to one address. It throws when the address, the reply-to address or the subject is not valid (400), or when
+  // the email service does not take the email (502, or 504 when it is too slow): the feature that calls it decides what that
+  // means for the person.
   async send(message: EmailMessage): Promise<void> {
     const address = addressSchema.safeParse(message.to.trim())
     if (!address.success) throw new AppError(EMAIL_ERROR_INVALID_ADDRESS, 400)
+
+    const replyTo = message.replyTo === undefined ? undefined : addressSchema.safeParse(message.replyTo.trim())
+    if (replyTo && !replyTo.success) throw new AppError(EMAIL_ERROR_INVALID_ADDRESS, 400)
 
     const subject = message.subject.trim()
     if (subject === "" || LINE_BREAK.test(subject)) throw new AppError(EMAIL_ERROR_INVALID_SUBJECT, 400)
@@ -41,6 +45,7 @@ export const emailService = {
       to: address.data,
       subject,
       html: message.html,
+      ...(replyTo?.success ? { replyTo: replyTo.data } : {}),
     })
   },
 }

@@ -103,6 +103,7 @@ interface BodyRoute {
 const BODY_ROUTES: BodyRoute[] = [
   { method: "post", path: "/api/auth/register", role: null },
   { method: "post", path: "/api/auth/login", role: null },
+  { method: "post", path: "/api/contact", role: null },
   { method: "put", path: "/api/users/me/time-zone", role: "USER" },
   { method: "post", path: "/api/properties/search", role: "USER" },
   { method: "post", path: "/api/saved-properties", role: "USER" },

@@ -39,7 +39,13 @@ export const resendEmailProvider: EmailProvider = {
       response = await fetch(RESEND_API_URL, {
         method: "POST",
         headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ from: email.from, to: [email.to], subject: email.subject, html: email.html }),
+        body: JSON.stringify({
+          from: email.from,
+          to: [email.to],
+          subject: email.subject,
+          html: email.html,
+          ...(email.replyTo ? { reply_to: email.replyTo } : {}),
+        }),
         signal: AbortSignal.timeout(EMAIL_REQUEST_TIMEOUT_MS),
       })
     } catch (err) {

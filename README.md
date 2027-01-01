@@ -50,6 +50,7 @@ The interactive API documentation is at `http://localhost:3000/api-docs`; the st
 | `EMAIL_PROVIDER` | no | none | `resend` sends real emails through Resend. Anything else sends nothing: the email is only noted in the log, so every feature still works without a key |
 | `RESEND_API_KEY` | with `EMAIL_PROVIDER=resend` | none | The Resend API key. A secret: only in `env/local.env` and in the settings of the host, never in a file that is committed |
 | `EMAIL_FROM` | no | `onboarding@resend.dev` | The sender of the emails. Resend lets its test address send to the owner of the Resend account only; to send to other people, verify a domain with Resend and use an address on it |
+| `CONTACT_EMAIL_TO` | for Contact Us | none | The address that receives what visitors write on the Contact Us page (`POST /api/contact`). A real address of a person: set it on the host and in `env/local.env`, never in a file that is committed. Without it, or when it is not an address, the page answers 503. Resend lets its test sender reach the owner of the Resend account only, so while `EMAIL_FROM` is the default it has to be that address |
 | `TEST_DATABASE_URL` | no | `DATABASE_URL` with `_test` added to the database name | The database that `npm run test:integration` empties and fills. It must be on this computer and its name must end with `_test` |
 
 Never commit real values. `.env.example` has local defaults and placeholders only, and `env/dev.env`, `env/sit.env` and `env/uat.env` are committed with placeholder values only: put real values in a copy outside Git or in the host's settings, never in those files.
@@ -128,6 +129,7 @@ Everything is under `/api`. The login token is an HttpOnly cookie named `token`.
 | Find agents | `/api/agencies`, `/api/agents` | anyone | `GET /api/agencies` (`area`, required), `GET /api/agents` (`area`, required, and `agencyId`), `GET /api/agents/:id` |
 | Agent | `/api/agent` | AGENT | `GET /profile`, `PUT /profile`, `POST /my-properties`, `GET /my-properties`, `DELETE /my-properties/:trackedId`, `GET /my-properties/:trackedId/analytics` (`period`: `3m`, `6m` or `1y`; default `6m`) |
 | Admin | `/api/admin` | ADMIN | `POST /agents`, `GET /agents/:id`, `PUT /agents/:id`, `DELETE /agents/:id`, `GET /agencies`, `GET /accounts`, `PUT /accounts/:id`, `DELETE /accounts/:id` |
+| Contact Us | `/api/contact` | anyone | `POST /` (`name`, `email`, `message`; at most 10 messages an hour for all visitors together) |
 | Scheduled jobs | `/api/internal/jobs` | the scheduler, with the header `x-job-secret` | `POST /schedule-reminders`, `POST /sync-listings` |
 
 The roles are `USER`, `AGENT` and `ADMIN`. The same answers are used everywhere: 400 for a request that fails validation (`{ message, errors }`), 401 when not logged in, 403 for the wrong role, 404 when something does not exist **or belongs to another user** (so ids of other users cannot be probed), 409 for a conflict (a second note on the same item, an open house that is over, one that has not started yet). Details and examples are in `openApi.yaml`.

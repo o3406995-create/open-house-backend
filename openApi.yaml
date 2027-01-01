@@ -2053,6 +2053,76 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /api/contact:
+    post:
+      summary: Send a message to the owner of Open House (Contact Us)
+      security: []
+      description: >
+        Public. It sends one email to the address in CONTACT_EMAIL_TO, with the address of the visitor as the
+        address of the reply. The text of the visitor is escaped in the email. At most 10 messages are sent in
+        an hour, for all visitors together (the count is kept in memory, so a restart of the server starts it again).
+      tags:
+        - Contact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - email
+                - message
+              properties:
+                name:
+                  type: string
+                  maxLength: 100
+                  description: One line of text
+                  example: Test User
+                email:
+                  type: string
+                  format: email
+                  example: test@example.com
+                message:
+                  type: string
+                  maxLength: 2000
+                  example: I would like to know more about this service.
+      responses:
+        "200":
+          description: The message was sent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Your message was sent.
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+        "429":
+          description: Too many messages were sent lately
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: The email service did not take the email
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: The page cannot receive messages (no CONTACT_EMAIL_TO on the server)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/internal/jobs/schedule-reminders:
     post:
       summary: Write the reminders for the open houses of tomorrow and of today (scheduler only)
