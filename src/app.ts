@@ -24,6 +24,7 @@ import myOpenHouseRoutes from "./routes/myOpenHouse.routes.js"
 import noteRoutes from "./routes/note.routes.js"
 import notificationRoutes from "./routes/notification.routes.js"
 import internalJobsRoutes from "./routes/internalJobs.routes.js"
+import contactRoutes from "./routes/contact.routes.js"
 
 // The application, built and not listening: server.ts listens, and the tests use this one
 export const app = express()
@@ -64,6 +65,8 @@ app.use("/api/notes", noteRoutes)
 app.use("/api/notifications", notificationRoutes)
 
 app.use("/api/internal/jobs", internalJobsRoutes)
+
+app.use("/api/contact", contactRoutes)
 
 app.use("/api/admin", adminRoutes)
 

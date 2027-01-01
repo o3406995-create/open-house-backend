@@ -150,6 +150,33 @@ describe("emailService.send", () => {
     expect(JSON.parse(String(init.body)).from).toBe("Open House <hello@example.com>")
   })
 
+  it("sends reply_to when there is a reply-to address, and nothing of it when there is none", async () => {
+    process.env.EMAIL_PROVIDER = "resend"
+    process.env.RESEND_API_KEY = KEY
+
+    await emailService.send({ to: ADDRESS, subject: "Hello", html: "<p>Hi</p>", replyTo: " Visitor@Example.com " })
+    await emailService.send({ to: ADDRESS, subject: "Hello", html: "<p>Hi</p>" })
+
+    const first = JSON.parse(String((fetchSpy.mock.calls[0] as [string, RequestInit])[1].body))
+    const second = JSON.parse(String((fetchSpy.mock.calls[1] as [string, RequestInit])[1].body))
+    expect(first.reply_to).toBe("Visitor@Example.com")
+    expect(second).not.toHaveProperty("reply_to")
+  })
+
+  it.each(["", "not an address", "x@example.com\nBcc: y@example.com"])(
+    "rejects the reply-to address %j with 400, and sends nothing",
+    async (replyTo) => {
+      process.env.EMAIL_PROVIDER = "resend"
+      process.env.RESEND_API_KEY = KEY
+
+      await expect(emailService.send({ to: ADDRESS, subject: "Hello", html: "<p>Hi</p>", replyTo })).rejects.toMatchObject({
+        message: EMAIL_ERROR_INVALID_ADDRESS,
+        statusCode: 400,
+      })
+      expect(fetchSpy).not.toHaveBeenCalled()
+    },
+  )
+
   it("takes EMAIL_PROVIDER with other capitals and spaces as resend", async () => {
     process.env.EMAIL_PROVIDER = " Resend "
     process.env.RESEND_API_KEY = KEY
